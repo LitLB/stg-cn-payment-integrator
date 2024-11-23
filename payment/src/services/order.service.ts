@@ -1,5 +1,5 @@
-export const wrapCustomType = async (version: number, prevCustom: any, body: any) => {
-  const payload = {
+export const wrapCustomTypeOrder = (version: number, prevCustom: any, body: any) => {
+  return {
     version,
     actions: [
       {
@@ -8,23 +8,74 @@ export const wrapCustomType = async (version: number, prevCustom: any, body: any
           typeId: "type",
           key: "cartOrderCustomType"
         },
-        fields: await wrapCustomFields(prevCustom, body)
+        fields: wrapCustomFields(prevCustom, body)
       }
     ]
   }
-  return payload
 }
 
-const wrapCustomFields = async (prevCustom: any, body: any) => {
+export const wrapUpdatePaymentVerified = (version: number, paymentID: string) => {
+  return {
+    version,
+    actions: [
+      wrapTransitionState('payment_verified'),
+      wrapOrderState('Open'),
+      wrapPaymentState('Pending'),
+      wrapShipmentState('Pending'),
+      wrapPayment(paymentID)
+    ]
+  }
+}
+
+const wrapTransitionState = (state: string) => {
+  return {
+    action: 'transitionState',
+    state: {
+      typeId: 'state',
+      key: state
+    }
+  }
+}
+
+const wrapOrderState = (state: string) => {
+  return {
+    action: 'changeOrderState',
+    orderState: state
+  }
+}
+
+const wrapPaymentState = (state: string) => {
+  return {
+    action: 'changePaymentState',
+    paymentState: state
+  }
+}
+
+const wrapShipmentState = (state: string) => {
+  return {
+    action: 'changeShipmentState',
+    shipmentState: state
+  }
+}
+
+const wrapPayment = (paymentID: string) => {
+  return {
+    action: 'addPayment',
+    payment: {
+      type: 'payment',
+      id: paymentID
+    }
+  }
+}
+
+const wrapCustomFields = (prevCustom: any, body: any) => {
   const journey = prevCustom?.fields?.journey
   const campaignGroup = prevCustom?.fields?.campaignGroup
-  var fields = {
+  return {
     termAndCondition_entryUid: body.entryUid,
     termAndCondition_entryVersion: body.entryVersion,
     termAndCondition_acceptTnC: body.acceptTnC,
     ...{ journey },
     ...{ campaignGroup },
   }
-  
-  return fields
 }

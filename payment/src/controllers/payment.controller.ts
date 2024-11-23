@@ -1,7 +1,10 @@
 import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
-import { getOrderByID, updateOrder } from '../services/commercetools.service'
-import { wrapCustomType } from '../services/order.service'
+import { getOrderByID, updateOrder, getCustomObjectByKey, createPayment } from '../services/commercetools.service'
+import { wrapCustomTypeOrder, wrapUpdatePaymentVerified } from '../services/order.service'
+import { createCharge, wrapOmiseCharge } from '../services/omise.service'
+import { verifyPayment, wrapPayment } from '../services/payment.service'
+
 import Joi from 'joi';
 
 export const paymentController = async (req: Request, res: Response) => {
@@ -19,24 +22,69 @@ export const paymentController = async (req: Request, res: Response) => {
         const order = await getOrderByID(body.orderId)
         
         if (order) {
-            const actions = await wrapCustomType(order.version, order?.custom, body)
-            const result = await updateOrder(order.id, actions)
-            if (result.statusCode !== 200) {
-                res.status(500).send({ errors: [ result?.message ]})
+            var payload = {}
+
+            payload = wrapCustomTypeOrder(order.version, order?.custom, body)
+            var orderResult = await updateOrder(order.id, payload)
+            if (!orderResult) {
+                res.status(500).send({ errors: [ 'Update acception T&C error' ]})
+                return
+            }
+
+            var customObject = await getCustomObjectByKey('payment-omise', `payment-omise-${order?.cart?.id}`)
+            const selectedPayment = customObject?.value?.[0]
+            if (!selectedPayment) {
+                res.status(400).send({ errors: [ 'Selected payment option is not found' ]})
+                return
+            }
+
+            customObject = await getCustomObjectByKey('paymentOptions', selectedPayment.paymentOptionKey)
+            const paymentConfig = customObject?.value
+            if (!paymentConfig) {
+                res.status(400).send({ errors: [ 'Payment option configuration is not found' ]})
+                return
+            }
+
+            if (!verifyPayment(paymentConfig, order.totalPrice)) {
+                res.status(500).send({ errors: [ 'Verify payment fail' ]})
+                return
+            }
+
+            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment)
+            const charge = await createCharge(payload)
+            if (!charge) {
+                res.status(500).send({ errors: [ 'Create charge error' ]})
+                return
+            }
+
+            payload = wrapPayment(selectedPayment.paymentOptionKey, charge, paymentConfig, order.totalPrice)
+            const payment = await createPayment(payload)
+            if (!payment) {
+                res.status(500).send({ errors: [ 'Create payment error' ]})
+                return
+            }
+            
+            payload = wrapUpdatePaymentVerified(orderResult.version, payment.id)
+            orderResult = await updateOrder(order.id, payload)
+            if (!orderResult) {
+                res.status(500).send({ errors: [ 'Update order payment verification error' ]})
                 return
             }
 
             res.status(200).send({
-                authorize_uri: "https://pay.omise.co/payments/pay2_test_61t6y9sv099h5v611e8/authorize?acs=false"
+                statusCode: 200,
+                authorize_uri: charge.authorize_uri
             })
+            return
+
         } else {
             res.status(400).send({ errors: [ 'Order is not found' ]})
         }
 
 
     } catch (error) {
-        logger.error(`Bad request: ${error}`)
-        res.status(500).send()
+        logger.error(`Bad request: ${JSON.stringify(error)}`)
+        res.status(500).send({ errors: [ error ] })
         return
     }
 }

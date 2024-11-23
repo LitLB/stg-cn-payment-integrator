@@ -5,7 +5,7 @@ const apiRoot = createApiRoot()
 
 export const getOrderByID = async (orderID: string) => {
     try {
-        const { body }  = await apiRoot
+        const { body } = await apiRoot
             .orders()
             .withId({ ID: orderID })
             .get()
@@ -13,22 +13,54 @@ export const getOrderByID = async (orderID: string) => {
 
         return body
     } catch (error) {
-        logger.error(`Bad request: ${error}`)
+        logger.error(`Get order ID ${orderID} ${error}`)
         return null
     }
 }
 
 export const updateOrder = async (orderID: string, actions: any) => {
     try {
-        const result = await apiRoot
+        const { body } = await apiRoot
             .orders()
             .withId({ ID: orderID })
             .post({ body: actions })
             .execute()
 
-        return result
+        return body
     } catch (error: any) {
-        logger.error(`Bad request: ${error}`)
-        return error?.body
+        logger.error(`Update order ID ${orderID} ${error}`)
+        return null
+    }
+}
+
+export const getCustomObjectByKey = async (container: string, key: string) => {
+    try {
+        const { body } = await apiRoot
+            .customObjects()
+            .withContainerAndKey({
+                container,
+                key
+            })
+            .get()
+            .execute()
+
+        return body
+    } catch (error: any) {
+        logger.error(`Get custom object key ${key} ${error}`)
+        return null
+    }
+}
+
+export const createPayment = async (payload: any) => {
+    try {
+        const { body } = await apiRoot
+            .payments()
+            .post({ body: payload })
+            .execute()
+
+        return body
+    } catch (error: any) {
+        logger.error(`Create payment ${error}`)
+        return null
     }
 }

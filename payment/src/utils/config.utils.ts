@@ -35,3 +35,11 @@ export const ETLConfig = () => {
     clientUrl: process.env.ETL_CLIENT_URL as string
   }
 }
+
+export const omiseConfig = () => {
+  return {
+    publicKey: process.env.OMISE_PUBLIC_KEY as string,
+    secretKey: process.env.OMISE_SECRET_KEY as string,
+    merchant_url: process.env.OMISE_MERCHANT_URL as string
+  }
+}
