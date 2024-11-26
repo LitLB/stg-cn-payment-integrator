@@ -13,7 +13,7 @@ export const getOrderByID = async (orderID: string) => {
 
         return body
     } catch (error) {
-        logger.error(`Get order ID ${orderID} ${error}`)
+        logger.error(`Get order by ID ${orderID} ${error}`)
         return null
     }
 }
@@ -46,7 +46,7 @@ export const getCustomObjectByKey = async (container: string, key: string) => {
 
         return body
     } catch (error: any) {
-        logger.error(`Get custom object key ${key} ${error}`)
+        logger.error(`Get custom object by container ${container} and key ${key} ${error}`)
         return null
     }
 }
@@ -61,6 +61,54 @@ export const createPayment = async (payload: any) => {
         return body
     } catch (error: any) {
         logger.error(`Create payment ${error}`)
+        return null
+    }
+}
+
+export const getPaymentByKey = async (paymentKey: any) => {
+    try {
+        const { body } = await apiRoot
+            .payments()
+            .withKey({ key: paymentKey })
+            .get()
+            .execute()
+
+        return body
+    } catch (error: any) {
+        logger.error(`Get payment by key ${error}`)
+        return null
+    }
+}
+
+export const getOrderByPaymentID = async (paymentID: string) => {
+    try {
+        const { body: { results } } = await apiRoot
+            .orders()
+            .get({
+                queryArgs: {
+                    where: `paymentInfo(payments(id="${paymentID}"))`,
+                },
+            })
+            .execute()
+
+        return results
+    } catch (error) {
+        logger.error(`Get order by payment key ${paymentID} ${error}`)
+        return []
+    }
+}
+
+export const updatePayment = async (paymentID: string, actions: any) => {
+    try {
+        const { body } = await apiRoot
+            .payments()
+            .withId({ ID: paymentID })
+            .post({ body: actions })
+            .execute()
+
+        return body
+    } catch (error: any) {
+        logger.error(`Update payment ID ${paymentID} ${error}`)
         return null
     }
 }

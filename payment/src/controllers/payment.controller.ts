@@ -1,13 +1,13 @@
 import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
-import { getOrderByID, updateOrder, getCustomObjectByKey, createPayment } from '../services/commercetools.service'
-import { wrapCustomTypeOrder, wrapUpdatePaymentVerified } from '../services/order.service'
+import { getOrderByID, updateOrder, getCustomObjectByKey, createPayment, getPaymentByKey, getOrderByPaymentID, updatePayment } from '../services/commercetools.service'
+import { wrapCustomTypeOrder, wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail } from '../services/order.service'
 import { createCharge, wrapOmiseCharge } from '../services/omise.service'
-import { verifyPayment, wrapPayment } from '../services/payment.service'
+import { verifyPayment, wrapPayment, wrapUpdatePayment } from '../services/payment.service'
 
 import Joi from 'joi';
 
-export const paymentController = async (req: Request, res: Response) => {
+export const create = async (req: Request, res: Response) => {
     try {
         const body = req.body
         logger.info(`Accept T&C Request: ${JSON.stringify(body)}`)
@@ -15,76 +15,142 @@ export const paymentController = async (req: Request, res: Response) => {
         const { error } = entrySchema.validate(body, { abortEarly: false });
 
         if (error) {
-            res.status(500).send({errors: error.details.map(err => err.message)});
+            res.status(400).send({ errors: error.details.map(err => err.message) })
             return
         }
 
         const order = await getOrderByID(body.orderId)
         
         if (order) {
+            logger.info(`Start create charge process: ${order.id}`)
             var payload = {}
 
             payload = wrapCustomTypeOrder(order.version, order?.custom, body)
             var orderResult = await updateOrder(order.id, payload)
             if (!orderResult) {
-                res.status(500).send({ errors: [ 'Update acception T&C error' ]})
+                res.status(500).send({ errors: [ 'Update acception T&C error' ] })
                 return
             }
+            logger.info(`Update t&c order id: ${orderResult.id}`)
 
             var customObject = await getCustomObjectByKey('payment-omise', `payment-omise-${order?.cart?.id}`)
             const selectedPayment = customObject?.value?.[0]
             if (!selectedPayment) {
-                res.status(400).send({ errors: [ 'Selected payment option is not found' ]})
+                res.status(404).send({ errors: [ 'Selected payment option is not found' ] })
                 return
             }
+            logger.info(`Get seleted payment: ${JSON.stringify(selectedPayment)}`)
 
             customObject = await getCustomObjectByKey('paymentOptions', selectedPayment.paymentOptionKey)
             const paymentConfig = customObject?.value
             if (!paymentConfig) {
-                res.status(400).send({ errors: [ 'Payment option configuration is not found' ]})
+                res.status(404).send({ errors: [ 'Payment option configuration is not found' ] })
                 return
             }
+            logger.info(`Get payment config: ${JSON.stringify(paymentConfig)}`)
 
             if (!verifyPayment(paymentConfig, order.totalPrice)) {
-                res.status(500).send({ errors: [ 'Verify payment fail' ]})
+                res.status(400).send({ errors: [ 'Verify payment fail' ] })
                 return
             }
+            logger.info(`Verifying payment success`)
 
             payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment)
             const charge = await createCharge(payload)
             if (!charge) {
-                res.status(500).send({ errors: [ 'Create charge error' ]})
+                res.status(500).send({ errors: [ 'Create charge error' ] })
                 return
             }
+            logger.info(`Create omise charge id: ${charge.id}`)
 
             payload = wrapPayment(selectedPayment.paymentOptionKey, charge, paymentConfig, order.totalPrice)
             const payment = await createPayment(payload)
             if (!payment) {
-                res.status(500).send({ errors: [ 'Create payment error' ]})
+                res.status(500).send({ errors: [ 'Create payment error' ] })
                 return
             }
+            logger.info(`Create payment id: ${payment.id}`)
             
             payload = wrapUpdatePaymentVerified(orderResult.version, payment.id)
             orderResult = await updateOrder(order.id, payload)
             if (!orderResult) {
-                res.status(500).send({ errors: [ 'Update order payment verification error' ]})
+                res.status(500).send({ errors: [ 'Update order error' ] })
                 return
             }
+            logger.info(`Update order id: ${orderResult.id}`)
 
-            res.status(200).send({
-                statusCode: 200,
-                authorize_uri: charge.authorize_uri
+            logger.info(`End create charge process: ${order.id}`)
+            res.status(200).send({ 
+                data: {
+                    authorize_uri: charge.authorize_uri
+                }
             })
             return
 
         } else {
-            res.status(400).send({ errors: [ 'Order is not found' ]})
+            res.status(404).send({ errors: [ 'Order is not found' ] })
         }
 
 
     } catch (error) {
         logger.error(`Bad request: ${JSON.stringify(error)}`)
         res.status(500).send({ errors: [ error ] })
+        return
+    }
+}
+
+export const complete = async (req: Request, res: Response) => {
+    try {
+        const body = req.body
+        logger.info(`Omise webhook payload: ${JSON.stringify(body)}`)
+        if (!body || body.key !== 'charge.complete') {
+            res.status(400).send()
+            return
+        }
+        
+
+        const charge = body.data
+        logger.info(`Start complete charge process: ${charge.id}`)
+
+        const payment = await getPaymentByKey(charge.id)
+        if (!payment) {
+            res.status(500).send()
+            return
+        }
+        logger.info(`Get payment id: ${payment.id}`)
+        
+        const orders = await getOrderByPaymentID(payment.id)
+        var order = orders[0]
+        if (!order) {
+            res.status(500).send()
+            return
+        }
+        logger.info(`Get order id: ${order.id}`)
+
+        var payload = {}
+        payload = (charge.capture && charge.paid) ? wrapUpdatePaymentSuccess(order.version) : wrapUpdatePaymentFail(order.version)
+        const orderResult = await updateOrder(order.id, payload)
+        if (!orderResult) {
+            res.status(500).send()
+            return
+        }
+        logger.info(`Update order id: ${orderResult.id}`)
+
+        payload = wrapUpdatePayment(payment.version, charge, body.created_at)
+        const paymentResult = await updatePayment(payment.id, payload)
+        if (!paymentResult) {
+            res.status(500).send()
+            return
+        }
+        logger.info(`Update payment id: ${paymentResult.id}`)
+
+        res.status(200).send()
+        logger.info(`End complete charge process: ${charge.id}`)
+        return
+
+    } catch (error) {
+        logger.error(`Bad request: ${JSON.stringify(error)}`)
+        res.status(500).send()
         return
     }
 }

@@ -17,38 +17,66 @@ export const wrapPayment = (method: string, charge: any, config: any, price: any
       method: method,
       name: config.name,
     },
-    transactions: [
-      {
-        timestamp: charge.created_at,
-        type: 'Charge',
-        amount: {
-          currencyCode: charge.currency,
-          centAmount: charge.amount,
-        },
-        state: 'Pending',
-      },
-    ],
-    custom: {
-      type: {
-        key: 'paymentExtraInfo',
-      },
-      ...wrapCustomFields(charge)
-    },
-    
+    transactions: [ wrapTransaction(charge.created_at, charge.currency, charge.amount, 'Initial') ],
+    ...wrapCustomType(charge)
   }
 }
 
-const wrapCustomFields = (charge: any) => {
+export const wrapPaymentSuccess = (version: number, charge: any, createdAt: string) => {
+  return {
+    version,
+    actions: [
+      {
+        action: 'addTransaction',
+        transaction: wrapTransaction(createdAt, charge.currency, charge.amount, 'Success')
+      }
+    ]
+  }
+}
+
+export const wrapUpdatePayment = (version: number, charge: any, createdAt: string) => {
+  const state = charge.status === 'successful' ? 'Success' : 'Failure'
+  return {
+    version,
+    actions: [
+      {
+        action: 'addTransaction',
+        transaction: wrapTransaction(createdAt, charge.currency, charge.amount, state)
+      },
+      {
+          action: 'setStatusInterfaceText',
+          interfaceText: charge.failure_message,
+      }
+    ]
+  }
+}
+
+const wrapTransaction = (timestamp: string, currencyCode: string, centAmount: string, state: string) => {
+  return {
+    timestamp,
+    type: 'Charge',
+    amount: {
+      currencyCode,
+      centAmount,
+    },
+    state,
+  }
+}
+
+const wrapCustomType = (charge: any) => {
   const cardName = charge?.card?.name ?? null
   const cardLastDigits = charge?.card?.last_digits ?? null
   const installmentTerm = charge?.source?.installment_term?.toString() ?? null
   return {
-    fields: {
-      ...cardName,
-      ...cardLastDigits,
-      ...installmentTerm,
+    custom: {
+      type: {
+        key: 'paymentExtraInfo',
+      },
+      fields: {
+        ...{ cardName },
+        ...{ cardLastDigits },
+        ...{ installmentTerm },
+      }
     }
   }
 }
-
-

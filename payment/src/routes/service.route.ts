@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { paymentController } from '../controllers/payment.controller';
+import { create, complete } from '../controllers/payment.controller';
 
 const serviceRouter = Router();
 
-serviceRouter.post('/', paymentController);
+serviceRouter.post('/', create)
+serviceRouter.post('/complete', complete)
 
 export default serviceRouter;

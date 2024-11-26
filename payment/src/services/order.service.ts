@@ -27,6 +27,26 @@ export const wrapUpdatePaymentVerified = (version: number, paymentID: string) =>
   }
 }
 
+export const wrapUpdatePaymentSuccess = (version: number) => {
+  return {
+    version,
+    actions: [
+      wrapTransitionState('payment_success'),
+      wrapPaymentState('Paid'),
+    ]
+  }
+}
+
+export const wrapUpdatePaymentFail = (version: number) => {
+  return {
+    version,
+    actions: [
+      wrapTransitionState('payment_failed'),
+      wrapPaymentState('Failed'),
+    ]
+  }
+}
+
 const wrapTransitionState = (state: string) => {
   return {
     action: 'transitionState',
