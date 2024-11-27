@@ -80,11 +80,7 @@ export const create = async (req: Request, res: Response) => {
             logger.info(`Update order id: ${orderResult.id}`)
 
             logger.info(`End create charge process: ${order.id}`)
-            res.status(200).send({ 
-                data: {
-                    authorize_uri: charge.authorize_uri
-                }
-            })
+            res.status(200).send({ authorize_uri: charge.authorize_uri })
             return
 
         } else {
