@@ -64,9 +64,9 @@ const wrapTransaction = (timestamp: string, currencyCode: string, centAmount: st
 }
 
 const wrapCustomType = (charge: any) => {
-  const cardName = charge?.card?.name ?? null
-  const cardLastDigits = charge?.card?.last_digits ?? null
-  const installmentTerm = charge?.source?.installment_term?.toString() ?? null
+  const cardName = charge?.card?.name
+  const cardLastDigits = charge?.card?.last_digits
+  const installmentTerm = charge?.source?.installment_term?.toString()
   return {
     custom: {
       type: {
