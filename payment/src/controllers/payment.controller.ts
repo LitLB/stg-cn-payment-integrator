@@ -4,6 +4,7 @@ import { getOrderByID, updateOrder, getCustomObjectByKey, createPayment, getPaym
 import { wrapCustomTypeOrder, wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail } from '../services/order.service'
 import { createCharge, wrapOmiseCharge } from '../services/omise.service'
 import { verifyPayment, wrapPayment, wrapUpdatePayment } from '../services/payment.service'
+import { closeCustomerSession } from '../services/talon-one.service'
 
 import Joi from 'joi';
 
@@ -87,7 +88,6 @@ export const create = async (req: Request, res: Response) => {
             res.status(404).send({ errors: [ 'Order is not found' ] })
         }
 
-
     } catch (error) {
         logger.error(`Bad request: ${JSON.stringify(error)}`)
         res.status(500).send({ errors: [ error ] })
@@ -104,7 +104,6 @@ export const complete = async (req: Request, res: Response) => {
             return
         }
         
-
         const charge = body.data
         logger.info(`Start complete charge process: ${charge.id}`)
 
@@ -139,6 +138,15 @@ export const complete = async (req: Request, res: Response) => {
             return
         }
         logger.info(`Update payment id: ${paymentResult.id}`)
+
+        if (charge.paid) {
+            if (order.cart) {
+                const session = await closeCustomerSession(order.cart.id)
+                if (session) logger.info(`Closed cart session: ${order.cart.id}`)
+            } else {
+                logger.info(`No cart in order: ${order.id}`)
+            }
+        }
 
         res.status(200).send()
         logger.info(`End complete charge process: ${charge.id}`)

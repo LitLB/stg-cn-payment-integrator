@@ -43,3 +43,11 @@ export const omiseConfig = () => {
     merchant_url: process.env.OMISE_MERCHANT_URL as string
   }
 }
+
+export const talonOneConfig = () => {
+  return {
+    url: process.env.TALON_ONE_URL as string,
+    apiKey: process.env.TALON_ONE_API_KEY as string,
+    apiKeyPrefix: process.env.TALON_ONE_API_KEY_PREFIX as string,
+  }
+}
