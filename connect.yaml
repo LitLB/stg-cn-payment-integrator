@@ -32,3 +32,12 @@ deployAs:
         - key: OMISE_MERCHANT_URL
           description: merchant url for return
           required: true
+        - key: TALON_ONE_URL
+          description: talon one url
+          required: true
+        - key: TALON_ONE_API_KEY
+          description: talon one api key
+          required: true
+        - key: TALON_ONE_API_KEY_PREFIX
+          description: talon one api key prefix
+          required: true
