@@ -33,7 +33,7 @@ export const updateOrder = async (orderID: string, actions: any) => {
     }
 }
 
-export const getCustomObjectByKey = async (container: string, key: string) => {
+export const getCustomObject = async (container: string, key: string) => {
     try {
         const { body } = await apiRoot
             .customObjects()
@@ -47,6 +47,20 @@ export const getCustomObjectByKey = async (container: string, key: string) => {
         return body
     } catch (error: any) {
         logger.error(`Get custom object by container ${container} and key ${key} ${error}`)
+        return null
+    }
+}
+
+export const createOrUpdateCustomObject = async (payload: any) => {
+    try {
+        const { body } = await apiRoot
+            .customObjects()
+            .post({body: payload})
+            .execute()
+
+        return body
+    } catch (error: any) {
+        logger.error(`Create or update custom object ${error}`)
         return null
     }
 }
