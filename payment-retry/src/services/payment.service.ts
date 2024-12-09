@@ -326,7 +326,7 @@ export class PaymentService {
 
       logger.info('Campaign validation passed');
     } catch (error: any) {
-      console.error('error-paymentService-validateCampaign', error);
+      logger.error('Campaign validation fail : '+error);
       throw {
         statusCode: 400,
         statusMessage:
@@ -346,10 +346,6 @@ export class PaymentService {
 
       if (error) {
         logger.error('Update CustomObject fail : '+error.details.map((err) => err.message));
-        console.error(
-          'Update CustomObject fail',
-          error.details.map((err) => err.message)
-        );
         return {
           statusCode: 400,
           statusMessage: error.details.map((err) => err.message),
@@ -396,10 +392,6 @@ export class PaymentService {
 
       const result = await createOrUpdateCustomObject(payload);
       if (!result) {
-        console.error(
-          'Update CustomObject fail',
-          'Update payment custom object error'
-        );
         logger.error('Update CustomObject fail : Update payment custom object error');
         return {
           statusCode: 500,
