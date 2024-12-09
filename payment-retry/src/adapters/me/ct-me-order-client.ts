@@ -106,8 +106,6 @@ export default class CommercetoolsMeOrderClient {
 
       const payment = paymentResponse.body;
 
-      console.log('Payment created:', payment);
-
       // Step 2: Update the Order with the new Payment
       const updateResponse = await this.apiRoot
         .withProjectKey({ projectKey: this.projectKey })
@@ -128,8 +126,6 @@ export default class CommercetoolsMeOrderClient {
           },
         })
         .execute();
-
-      console.log('Order updated with payment:', updateResponse.body);
 
       return updateResponse.body;
     } catch (error) {
