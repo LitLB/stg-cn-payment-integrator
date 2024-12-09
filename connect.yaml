@@ -52,6 +52,24 @@ deployAs:
         - key: CTP_REGION
           description: commercetools Composable Commerce API region
           required: true
+        - key: AWS_BUCKET_VC
+          description: AWS Bucket
+          required: true
+        - key: AWS_REGION
+          description: AWS region
+          required: true
+        - key: CTP_AUTH_URL
+          description: Commercetools authentication URL (e.g., 'https://auth.commercetools.com')
+          required: true
+        - key: CTP_API_URL
+          description: Commercetools API base URL (e.g., 'https://api.commercetools.com')
+          required: true
+        - key: T1_URL
+          description: Talon.one service base URL (e.g., 'https://api.talon.one')
+          required: true
+        - key: T1_API_KEY_PREFIX
+          description: Talon.one API Key Prefix used for identifying API keys
+          required: true
       securedConfiguration:
         - key: CTP_PROJECT_KEY
           description: commercetools Composable Commerce project key
@@ -64,5 +82,17 @@ deployAs:
           required: true
         - key: CTP_SCOPE
           description: commercetools Composable Commerce client scope
+          required: true
+        - key: BFF_CTP_CLIENT_ID
+          description: Commercetools client ID for managing Anonymous Sessions
+          required: true
+        - key: BFF_CTP_CLIENT_SECRET
+          description: Commercetools client secret for managing Anonymous Sessions
+          required: true
+        - key: AWS_ACCESS_KEY_ID
+          description: AWS access key
+          required: true
+        - key: AWS_SECRET_ACCESS_KEY
+          description: AWS secret access key
           required: true
 
