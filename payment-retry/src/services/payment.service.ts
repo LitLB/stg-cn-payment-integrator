@@ -1,15 +1,474 @@
-export const wrapPaymentCustomObject = (container: string, key: string, payment: any, exitingPayments: any) => {
-  return {
-    container,
-    key,
-    value: [ 
-      ...exitingPayments, {
-        paymentOptionContainer: 'paymentOptions',
-        paymentOptionKey: payment.key,
-        source: payment.source || null,
-        token: payment.token || null,
-        createdAt: new Date().toISOString(),
-      }
-    ]
+import _ from 'lodash';
+import { logger } from '../utils/logger.utils';
+import CommercetoolsMeOrderClient from '../adapters/me/ct-me-order-client';
+import { talonOneEffectConverter } from '../adapters/talon-one-effect-converter';
+import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
+import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
+import { BlacklistService } from './blacklist.service';
+import {
+  getCustomObject,
+  createOrUpdateCustomObject,
+} from '../services/commercetools.service';
+import Joi from 'joi';
+
+const retrySchema = Joi.object({
+  key: Joi.string().required().messages({
+    'string.empty': 'key must be a non-empty string.',
+    'any.required': 'key is required.',
+  }),
+  source: Joi.string().allow('').required().messages({
+    'any.required': 'source is required.',
+  }),
+  token: Joi.string().allow('').required().messages({
+    'any.required': 'token is required.',
+  }),
+});
+
+export class PaymentService {
+  private talonOneCouponAdapter: TalonOneCouponAdapter;
+  private blacklistService: BlacklistService;
+  private talonOneEffectConverter: typeof talonOneEffectConverter;
+  constructor() {
+    this.talonOneCouponAdapter = new TalonOneCouponAdapter();
+    this.talonOneEffectConverter = talonOneEffectConverter;
+    this.blacklistService = new BlacklistService();
   }
+
+  public wrapPaymentCustomObject = (
+    container: string,
+    key: string,
+    payment: any,
+    exitingPayments: any
+  ) => {
+    return {
+      container,
+      key,
+      value: [
+        ...exitingPayments,
+        {
+          paymentOptionContainer: 'paymentOptions',
+          paymentOptionKey: payment.key,
+          source: payment.source || null,
+          token: payment.token || null,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+  };
+
+  private validateMandatoryProduct(
+    selectedLineItems: any[],
+    selectedlineItemWithCampaignBenefits: any[]
+  ) {
+    const mainProductLineItems = selectedLineItems.filter(
+      (selectedLineItem: any) =>
+        selectedLineItem?.custom?.fields?.productType === 'main_product'
+    );
+    for (const mainProductLineItem of mainProductLineItems) {
+      const sku = mainProductLineItem.variant.sku;
+      const productType = mainProductLineItem?.custom?.fields?.productType;
+      const productGroup = mainProductLineItem?.custom?.fields?.productGroup;
+
+      let privilege = mainProductLineItem?.custom?.fields?.privilege;
+      privilege = privilege ? JSON.parse(privilege) : null;
+
+      const selectedlineItemWithCampaignBenefit =
+        selectedlineItemWithCampaignBenefits.find((item: any) => {
+          return (
+            item.variant.sku === sku &&
+            item.custom.fields.productType === productType &&
+            item.custom.fields.productGroup === productGroup
+          );
+        });
+
+      const { privilege: newPrivilege } = selectedlineItemWithCampaignBenefit;
+
+      if (!_.isEqual(privilege, newPrivilege)) {
+        throw new Error('Invalid main product');
+      }
+    }
+
+    return true;
+  }
+
+  private validateSecondaryProduct(
+    selectedLineItems: any[],
+    selectedlineItemWithCampaignBenefits: any[]
+  ) {
+    const mainProductLineItems = selectedLineItems.filter(
+      (selectedLineItem: any) =>
+        selectedLineItem?.custom?.fields?.productType === 'main_product'
+    );
+
+    const addOnLineItems = selectedLineItems.filter(
+      (selectedLineItem: any) =>
+        selectedLineItem?.custom?.fields?.productType === 'add_on'
+    );
+
+    let validateObject = mainProductLineItems.reduce(
+      (acc: any, mainProductLineItem: any) => {
+        const sku = mainProductLineItem.variant.sku;
+        const productType = mainProductLineItem?.custom?.fields?.productType;
+        const productGroup = mainProductLineItem?.custom?.fields?.productGroup;
+
+        const selectedlineItemWithCampaignBenefit =
+          selectedlineItemWithCampaignBenefits.find((item: any) => {
+            return (
+              item.variant.sku === sku &&
+              item.custom.fields.productType === productType &&
+              item.custom.fields.productGroup === productGroup
+            );
+          });
+
+        const { availableBenefits } = selectedlineItemWithCampaignBenefit;
+        const groupMap = availableBenefits?.reduce(
+          (acc: any, availableBenefit: any) => {
+            const { promotionSetCode, maxReceive, group, maxItem } =
+              availableBenefit;
+            if (!acc?.[promotionSetCode]) {
+              acc[promotionSetCode] = {
+                remainingMaxReceive: maxReceive,
+                remainingMaxItem: {},
+              };
+            }
+
+            acc[promotionSetCode].remainingMaxItem = {
+              ...acc[promotionSetCode].remainingMaxItem,
+              [group]: maxItem,
+            };
+
+            return acc;
+          },
+          {}
+        );
+
+        //! {
+        //!     1: {
+        //!         xx1234: {
+        //!             remainingMaxReceive: 5,
+        //!             remainingMaxItem: {
+        //!                 addon1: 2,
+        //!                 addon2: 2
+        //!             }
+        //!         }
+        //!     }
+        //! }
+        acc[productGroup] = groupMap;
+
+        return acc;
+      },
+      {}
+    );
+
+    validateObject = addOnLineItems.reduce((acc: any, addOnLineItem: any) => {
+      const quantity = addOnLineItem.quantity;
+      const productGroup = addOnLineItem?.custom?.fields?.productGroup;
+      const addOnGroup = addOnLineItem?.custom?.fields?.addOnGroup;
+      let privilege = addOnLineItem?.custom?.fields?.privilege;
+      privilege = privilege ? JSON.parse(privilege) : null;
+
+      if (!privilege) {
+        throw new Error('Invalid add-on product');
+      }
+
+      const groupMap = acc[productGroup];
+
+      if (!groupMap) {
+        throw new Error('Invalid add-on product');
+      }
+
+      const { promotionSetCode } = privilege;
+      const limit = groupMap[promotionSetCode];
+
+      if (!limit) {
+        throw new Error('Invalid add-on product');
+      }
+
+      const { remainingMaxReceive, remainingMaxItem } = limit;
+
+      if (!remainingMaxItem[addOnGroup]) {
+        throw new Error('Invalid add-on product');
+      }
+
+      acc[productGroup][promotionSetCode] = {
+        remainingMaxReceive: remainingMaxReceive - quantity,
+        remainingMaxItem: {
+          ...remainingMaxItem,
+          [addOnGroup]: remainingMaxItem[addOnGroup] - quantity,
+        },
+      };
+
+      return acc;
+    }, validateObject);
+
+    //! {
+    //!     1: {
+    //!         xx1234: {
+    //!             remainingMaxReceive: 5,
+    //!             remainingMaxItem: {
+    //!                 addon1: 2,
+    //!                 addon2: 2
+    //!             }
+    //!         }
+    //!     }
+    //! }
+    // Loop through the product groups
+    Object.entries(validateObject as Record<string, any>).forEach(
+      ([productGroup, groupLimits]) => {
+        // Loop through the next level (e.g., xx1234)
+        Object.entries(groupLimits as Record<string, any>).forEach(
+          ([levelKey, limits]) => {
+            const { remainingMaxReceive, remainingMaxItem } = limits;
+
+            // Check the remainingMaxReceive for this level
+            if (remainingMaxReceive < 0) {
+              throw new Error(
+                `Total add-on reach limit for product group "${productGroup}"`
+              );
+            }
+
+            // Check remainingMaxItem for this level
+            Object.entries(remainingMaxItem as Record<string, any>).forEach(
+              ([addOnGroup, maxItem]) => {
+                if (maxItem < 0) {
+                  throw new Error(
+                    `Total add-on group "${addOnGroup}" reach limit for level "${levelKey}" in product group "${productGroup}"`
+                  );
+                }
+              }
+            );
+          }
+        );
+      }
+    );
+
+    return true;
+  }
+
+  public getCtOrderById = async (
+    accessToken: string,
+    id: string
+  ): Promise<any> => {
+    if (!id) {
+      throw {
+        statusCode: 400,
+        statusMessage: 'Order ID is required',
+      };
+    }
+
+    const commercetoolsMeOrderClient = new CommercetoolsMeOrderClient(
+      accessToken
+    );
+
+    const orderDetails = await commercetoolsMeOrderClient.getOrder(id);
+    if (!orderDetails) {
+      throw {
+        statusCode: 404,
+        statusMessage: 'Order not found or has expired',
+      };
+    }
+
+    return orderDetails;
+  };
+
+  private async validateBlacklist(ctOrder: any) {
+    try {
+      // return true
+      const { custom: orderCustomField, shippingAddress } = ctOrder;
+      const journey = orderCustomField?.fields?.journey;
+      const body: any = {
+        journey /* Mandarory */,
+        // paymentCreditCardNumber: {
+        //     'firstDigits': null,
+        //     'lastDigits': '1234'
+        // }
+        email: shippingAddress.email /* Mandarory */,
+        deliveryContactNumber: shippingAddress.phone /* Mandarory */,
+        deliveryContactName: `${shippingAddress.firstName} ${shippingAddress.lastName}` /* Mandarory */,
+      };
+      const response = await this.blacklistService.checkBlacklist(body);
+      if (!response?.status) {
+        logger.error('Blacklist validation failed');
+        throw new Error('Blacklist validation failed');
+      }
+
+      logger.info('Blacklist validation passed');
+    } catch (e) {
+      throw {
+        statusCode: 400,
+        statusMessage: EXCEPTION_MESSAGES.BAD_REQUEST,
+        errorCode: 'BLACKLIST_VALIDATE_FAILED',
+      };
+    }
+  }
+
+  private async validateCampaign(ctOrder: any) {
+    try {
+      const { lineItems } = ctOrder;
+      const lineItemWithCampaignBenefits =
+        await talonOneEffectConverter.getCtLineItemWithCampaignBenefits({
+          id: ctOrder?.cart.id,
+          lineItems,
+        });
+      // const selectedlineItemWithCampaignBenefits = lineItemWithCampaignBenefits.filter((lineItemWithCampaignBenefit: any) => lineItemWithCampaignBenefit.custom?.fields?.selected)
+      // const selectedLineItems = lineItems.filter((lineItem: any) => lineItem.custom?.fields?.selected)
+      const selectedlineItemWithCampaignBenefits = lineItemWithCampaignBenefits;
+      const selectedLineItems = lineItems;
+
+      this.validateMandatoryProduct(
+        selectedLineItems,
+        selectedlineItemWithCampaignBenefits
+      );
+      this.validateSecondaryProduct(
+        selectedLineItems,
+        selectedlineItemWithCampaignBenefits
+      );
+
+      logger.info('Campaign validation passed');
+    } catch (error: any) {
+      console.error('error-paymentService-validateCampaign', error);
+      throw {
+        statusCode: 400,
+        statusMessage:
+          error?.statusMessage ||
+          error.message ||
+          EXCEPTION_MESSAGES.BAD_REQUEST,
+        errorCode: 'CAMPAIGN_VALIDATE_FAILED',
+      };
+    }
+  }
+
+  private async updateCustomObject(id: string, ctOrder: any, payment: any) {
+    try {
+      const PAYMENT_CONTAINER = 'payment-omise';
+
+      const { error } = retrySchema.validate(payment, { abortEarly: false });
+
+      if (error) {
+        logger.error('Update CustomObject fail : '+error.details.map((err) => err.message));
+        console.error(
+          'Update CustomObject fail',
+          error.details.map((err) => err.message)
+        );
+        return {
+          statusCode: 400,
+          statusMessage: error.details.map((err) => err.message),
+        };
+      }
+
+      const paymentKey = `${PAYMENT_CONTAINER}-${ctOrder?.cart?.id}`;
+
+      const customObject = await getCustomObject(PAYMENT_CONTAINER, paymentKey);
+      const exitingPayments = customObject?.value;
+      if (!exitingPayments) {
+        logger.error('Update CustomObject fail : Selected payment option is not found');
+        return {
+          statusCode: 404,
+          statusMessage: 'Selected payment option is not found',
+        };
+      } else {
+        const dupplicate = exitingPayments.some(
+          (existing: {
+            paymentOptionKey: string;
+            token: string;
+            source: string;
+          }) =>
+            existing.paymentOptionKey === payment.key &&
+            existing.token === payment.token &&
+            existing.source === payment.source
+        );
+        if (dupplicate) {
+          logger.error('Update CustomObject fail : Duplicate payment option');
+          return {
+            statusCode: 400,
+            statusMessage: 'Duplicate payment option',
+          };
+        }
+      }
+      logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
+
+      const payload = this.wrapPaymentCustomObject(
+        PAYMENT_CONTAINER,
+        paymentKey,
+        payment,
+        exitingPayments
+      );
+
+      const result = await createOrUpdateCustomObject(payload);
+      if (!result) {
+        console.error(
+          'Update CustomObject fail',
+          'Update payment custom object error'
+        );
+        logger.error('Update CustomObject fail : Update payment custom object error');
+        return {
+          statusCode: 500,
+          statusMessage: 'Update payment custom object error',
+        };
+      }
+      logger.info(`Update payment custom object : ${paymentKey}`);
+
+      return {
+        statusCode: 200,
+        data: result,
+      };
+    } catch (error) {
+      logger.error(`Bad request: ${JSON.stringify(error)}`);
+      return {
+        statusCode: 500,
+        statusMessage: `Bad request: ${JSON.stringify(error)}`,
+      };
+    }
+  }
+
+  public retryPayment = async (
+    accessToken: any,
+    payload: any,
+    id: string,
+    partailValidateList: any[] = []
+  ): Promise<any> => {
+    const defaultValidateList = ['BLACKLIST', 'CAMPAIGN'];
+
+    let validateList = defaultValidateList;
+    if (partailValidateList.length) {
+      validateList = partailValidateList;
+    }
+
+    const orderId = id;
+    const { payment } = payload;
+    const ctOrder = await this.getCtOrderById(accessToken, orderId);
+    logger.info(
+      `Retry payment order ${id}: ${JSON.stringify({ ctOrder, payment })}`
+    );
+    if (
+      ctOrder?.orderState == 'Open' &&
+      ctOrder?.paymentState == 'Failed' &&
+      ctOrder?.state?.obj?.key == 'payment_failed' &&
+      payment &&
+      payment.source &&
+      payment.token
+    ) {
+      logger.info(`Start retry payment process: ${id}`);
+      // TODO: STEP #1 - Validate Blacklist
+      if (validateList.includes('BLACKLIST')) {
+        await this.validateBlacklist(ctOrder);
+      }
+
+      // TODO: STEP #2 - Validate Campaign & Promotion Set
+      if (validateList.includes('CAMPAIGN')) {
+        await this.validateCampaign(ctOrder);
+      }
+
+      // TODO: STEP #3 - Update custom object payment omise
+      const result = await this.updateCustomObject(id, ctOrder, payment);
+      logger.info(`End retry payment process: ${id}`);
+      if (result.statusCode == 200) {
+        return ctOrder;
+      } else {
+        return null;
+      }
+    } else {
+      return null;
+    }
+  };
 }

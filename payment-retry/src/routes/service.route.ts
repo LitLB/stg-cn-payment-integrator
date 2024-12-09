@@ -1,8 +1,10 @@
 import { Router } from 'express';
-import { retry } from '../controllers/payment.controller';
+import { authenticate } from '../middleware/authenticate';
+import { PaymentController } from '../controllers/payment.controller';
 
 const serviceRouter = Router();
+const paymentController = new PaymentController();
 
-serviceRouter.post('/:id/retry', retry)
+serviceRouter.post('/:id/retry', authenticate, paymentController.retry)
 
 export default serviceRouter;
