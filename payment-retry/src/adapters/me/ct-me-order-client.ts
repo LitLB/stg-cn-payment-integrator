@@ -58,7 +58,7 @@ export default class CommercetoolsMeOrderClient {
 
       return response.body;
     } catch (error) {
-      console.error('Error creating order from cart:', error);
+      // console.error('Error creating order from cart:', error);
       throw error;
     }
   }
@@ -82,7 +82,7 @@ export default class CommercetoolsMeOrderClient {
 
       return response.body;
     } catch (error) {
-      console.error('Error fetching order:', error);
+      // console.error('Error fetching order:', error);
       throw error;
     }
   }
@@ -129,7 +129,7 @@ export default class CommercetoolsMeOrderClient {
 
       return updateResponse.body;
     } catch (error) {
-      console.error('Error creating payment for order:', error);
+      // console.error('Error creating payment for order:', error);
       throw error;
     }
   }

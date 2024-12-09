@@ -177,7 +177,7 @@ export class TalonOneCouponAdapter {
                 };
                 updateActions.push(updateCustomLineItem);
             } else {
-                console.info(`Custom line item with slug "${slug}" already has the correct discount amount.`);
+                // console.info(`Custom line item with slug "${slug}" already has the correct discount amount.`);
             }
         }
     }

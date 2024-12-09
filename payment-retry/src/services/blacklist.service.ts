@@ -171,7 +171,7 @@ export class BlacklistService {
         status: true,
       };
     } catch (error) {
-      console.error('Error querying DynamoDB:', error);
+      // console.error('Error querying DynamoDB:', error);
       return {
         status: false,
         statusMessage: 'Internal Error',
