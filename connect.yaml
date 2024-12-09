@@ -89,6 +89,9 @@ deployAs:
         - key: BFF_CTP_CLIENT_SECRET
           description: Commercetools client secret for managing Anonymous Sessions
           required: true
+        - key: T1_API_KEY
+          description: Talon.one API Key used for authenticating requests to Talon.one services
+          required: true
         - key: AWS_ACCESS_KEY_ID
           description: AWS access key
           required: true
