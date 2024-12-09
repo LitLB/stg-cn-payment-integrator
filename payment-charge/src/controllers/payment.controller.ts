@@ -36,7 +36,7 @@ export const create = async (req: Request, res: Response) => {
             logger.info(`Update t&c order id: ${orderResult.id}`)
 
             var customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
-            const selectedPayment = customObject?.value?.[0]
+            const selectedPayment = customObject?.value?.[customObject?.value.length - 1]
             if (!selectedPayment) {
                 res.status(404).send({ errors: [ 'Selected payment option is not found' ] })
                 return
