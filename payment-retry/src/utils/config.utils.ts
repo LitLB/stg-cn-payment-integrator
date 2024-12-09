@@ -15,6 +15,25 @@ export const readConfiguration = () => {
     projectKey: process.env.CTP_PROJECT_KEY as string,
     scope: process.env.CTP_SCOPE,
     region: process.env.CTP_REGION as string,
+    ctpProjectKey: process.env.CTP_PROJECT_KEY as string,
+    ctpAuthUrl: process.env.CTP_AUTH_URL as string,
+    ctpApiUrl: process.env.CTP_API_URL as string,
+    ctpClientId: process.env.CTP_CLIENT_ID as string,
+    ctpClientSecret: process.env.CTP_CLIENT_SECRET as string,
+    ctpAddCustomCouponLineItemPrefix: process.env.CTP_ADD_CUSTOM_COUPON_LINE_ITEM_PREFIX as string,
+    ctpTaxCategoryId: process.env.CTP_TAX_CATEGORY_ID as string,
+    bffCtpClientId: process.env.BFF_CTP_CLIENT_ID as string,
+    bffCtpClientSecret: process.env.BFF_CTP_CLIENT_SECRET as string,
+    t1: {
+      apiKey: process.env.T1_API_KEY as string,
+      prefixApiKey: process.env.T1_API_KEY_PREFIX as string,
+      basePath: process.env.T1_URL as string,
+    },
+    dynamodb: {
+      region: process.env.AWS_REGION,
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+    }
   };
 
   const validationErrors = getValidateMessages(envValidators, envVars);

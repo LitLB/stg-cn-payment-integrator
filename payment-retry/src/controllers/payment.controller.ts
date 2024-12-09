@@ -1,71 +1,57 @@
-import { Request, Response } from 'express'
-import { logger } from '../utils/logger.utils'
-import { getOrderByID, getCustomObject, createOrUpdateCustomObject } from '../services/commercetools.service'
-import { wrapPaymentCustomObject } from '../services/payment.service'
-import Joi from 'joi';
+import { Request, Response } from 'express';
+import { PaymentService } from '../services/payment.service';
+import { EXCEPTION_MESSAGES, RESPONSE_MESSAGES } from '../utils/messages.utils';
+import { ResponseType } from '../types/response.type';
 
-const PAYMENT_CONTAINER = 'payment-omise'
+export class PaymentController {
+    private paymentService: PaymentService;
 
-export const retry = async (req: Request, res: Response) => {
-    try {
-        const { id } = req.params
-        const body = req.body
-        logger.info(`Retry payment order ${id}: ${JSON.stringify(body)}`)
+    constructor() {
+        this.paymentService = new PaymentService();
+    }
 
-        const { error } = retrySchema.validate(body, { abortEarly: false });
+    public retry = async (req: Request, res: Response): Promise<Response> => {
+        try {
+            // TODO: STEP #1 - Validate Request Body
+            const accessToken = (req as any).accessToken as string;
+            const { id } = req.params;
+            const body = req.body
+            const payment = body.payment
+            const payload = {
+                payment
+            };
+            const validateList = body.validateList || []
 
-        if (error) {
-            res.status(400).send({ errors: error.details.map(err => err.message) })
-            return
-        }
+            const order = await this.paymentService.retryPayment(accessToken, payload, id, validateList);
 
-        const order = await getOrderByID(id)
-        if (order) {
-            logger.info(`Start retry payment process: ${id}`)
-
-            const paymentKey = `${PAYMENT_CONTAINER}-${order?.cart?.id}`
-
-            const customObject = await getCustomObject(PAYMENT_CONTAINER, paymentKey)
-            const exitingPayments = customObject?.value
-            if (!exitingPayments) {
-                res.status(404).send({ errors: [ 'Selected payment option is not found' ] })
-                return
+            let response: ResponseType
+            if (order) {
+                response = {
+                    statusCode: 200,
+                    statusMessage: RESPONSE_MESSAGES.SUCCESS,
+                    data: order,
+                };
+            } else {
+                response = {
+                    statusCode: 404,
+                    statusMessage: "The order conditions do not match the retry payment process."
+                };
             }
-            logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`)
 
-            const payload = wrapPaymentCustomObject(PAYMENT_CONTAINER, paymentKey, body, exitingPayments)
-            const result = await createOrUpdateCustomObject(payload)
-            if (!result) {
-                res.status(500).send({ errors: [ 'Update payment custom object error' ] })
-                return
+            return res.status(200).json(response);
+        } catch (error: any) {
+            let statusCode,statusMessage
+            if (error?.body) {
+                statusCode = error.body.statusCode || 500;
+                statusMessage = error.body.message || EXCEPTION_MESSAGES.SERVER_ERROR;
+            } else {
+                statusCode = error.statusCode || 500;
+                statusMessage = error.statusMessage || EXCEPTION_MESSAGES.SERVER_ERROR;
             }
-            logger.info(`Update payment custom object : ${paymentKey}`)
-
-            res.status(200).send(result)
-            logger.info(`End complete charge process: ${id}`)
-            return
-
-        } else {
-            res.status(404).send({ errors: [ 'Order is not found' ] })
-            return
+            return res.status(statusCode).json({
+                statusCode,
+                statusMessage
+            });
         }
-
-    } catch (error) {
-        logger.error(`Bad request: ${JSON.stringify(error)}`)
-        res.status(500).send()
-        return
     }
 }
-
-const retrySchema = Joi.object({
-    key: Joi.string().required().messages({
-        'string.empty': 'key must be a non-empty string.',
-        'any.required': 'key is required.',
-    }),
-    source: Joi.string().allow('').required().messages({
-        'any.required': 'source is required.',
-    }),
-    token: Joi.string().allow('').required().messages({
-        'any.required': 'token is required.',
-    }),
-});
