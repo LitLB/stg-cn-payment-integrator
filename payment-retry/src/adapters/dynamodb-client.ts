@@ -49,7 +49,6 @@ export class dynamoDB {
 
             return unmarshall(response?.Item)
         } catch (err) {
-            console.log(err)
             return null
         }
     }
@@ -73,7 +72,6 @@ export class dynamoDB {
             const response = await client.send(command)
             return response
         } catch (err) {
-            console.log(err)
             return null
         }
     }
@@ -101,7 +99,6 @@ export class dynamoDB {
 
             return response
         } catch (err) {
-            console.log(err)
             return null
         }
     }
