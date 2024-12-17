@@ -124,6 +124,12 @@ export const complete = async (req: Request, res: Response) => {
         }
         logger.info(`Get order id: ${order.id}`)
 
+        if (order.orderState !== 'Open' || order.paymentState === 'Paid') {
+            logger.info(`Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update`)
+            res.status(500).send()
+            return
+        }
+
         var payload = {}
         payload = (charge.capture && charge.paid) ? wrapUpdatePaymentSuccess(order.version) : wrapUpdatePaymentFail(order.version)
         const orderResult = await updateOrder(order.id, payload)
