@@ -434,7 +434,7 @@ export class PaymentService {
     );
     if (
       ctOrder?.orderState == 'Open' &&
-      ctOrder?.paymentState == 'Failed' &&
+      ['Failed','Pending'].includes(ctOrder?.paymentState) &&
       ctOrder?.state?.obj?.key == 'payment_failed' &&
       payment &&
       payment.source &&
@@ -460,6 +460,7 @@ export class PaymentService {
         return null;
       }
     } else {
+      logger.error('Status not match');
       return null;
     }
   };
