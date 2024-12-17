@@ -5,6 +5,7 @@ import { talonOneEffectConverter } from '../adapters/talon-one-effect-converter'
 import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
 import { BlacklistService } from './blacklist.service';
+import { retrieveFirstAndLastDigits, retrievePhoneNumber } from './omise.service'
 import {
   getCustomObject,
   createOrUpdateCustomObject,
@@ -34,12 +35,30 @@ export class PaymentService {
     this.blacklistService = new BlacklistService();
   }
 
-  public wrapPaymentCustomObject = (
+  public wrapPaymentCustomObject = async (
     container: string,
     key: string,
     payment: any,
     exitingPayments: any
   ) => {
+    
+    const additionPaymentData = {
+      firstDigits: '',
+      lastDigits: '',
+      phoneNumber: ''
+    }
+
+		if (['ccw', 'installment'].includes(payment.key)) {
+			// const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(payment.token)
+			// additionPaymentData.firstDigits = firstDigits
+			// additionPaymentData.lastDigits = lastDigits
+		}
+
+		if (['truemoney'].includes(payment.key)) {
+			const phoneNumber = await retrievePhoneNumber(payment.source)
+			additionPaymentData.phoneNumber = phoneNumber
+		}
+
     return {
       container,
       key,
@@ -50,6 +69,7 @@ export class PaymentService {
           paymentOptionKey: payment.key,
           source: payment.source || null,
           token: payment.token || null,
+          additionPaymentData,
           createdAt: new Date().toISOString(),
         },
       ],
@@ -383,7 +403,7 @@ export class PaymentService {
       }
       logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
 
-      const payload = this.wrapPaymentCustomObject(
+      const payload = await this.wrapPaymentCustomObject(
         PAYMENT_CONTAINER,
         paymentKey,
         payment,

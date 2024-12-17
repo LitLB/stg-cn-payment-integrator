@@ -89,13 +89,10 @@ const wrapPayment = (paymentID: string) => {
 }
 
 const wrapCustomFields = (prevCustom: any, body: any) => {
-  const journey = prevCustom?.fields?.journey
-  const campaignGroup = prevCustom?.fields?.campaignGroup
   return {
     termAndCondition_entryUid: body.entryUid,
     termAndCondition_entryVersion: body.entryVersion,
     termAndCondition_acceptTnC: body.acceptTnC,
-    ...{ journey },
-    ...{ campaignGroup },
+    ...prevCustom.fields
   }
 }
