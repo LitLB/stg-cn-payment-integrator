@@ -49,9 +49,9 @@ export class PaymentService {
     }
 
 		if (['ccw', 'installment'].includes(payment.key)) {
-			// const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(payment.token)
-			// additionPaymentData.firstDigits = firstDigits
-			// additionPaymentData.lastDigits = lastDigits
+			const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(payment.token)
+			additionPaymentData.firstDigits = firstDigits
+			additionPaymentData.lastDigits = lastDigits
 		}
 
 		if (['truemoney'].includes(payment.key)) {

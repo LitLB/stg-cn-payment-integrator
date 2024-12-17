@@ -8,7 +8,7 @@ const omise = Omise({
 })
 
 export const retrieveFirstAndLastDigits = async (token: string) => {
-  const data = await omise.tokens.retrieve(token)
+  const data:any = await omise.tokens.retrieve(token)
   return {
     firstDigits: data.card.first_digits,
     lastDigits: data.card.last_digits
