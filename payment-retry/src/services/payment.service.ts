@@ -376,31 +376,6 @@ export class PaymentService {
 
       const customObject = await getCustomObject(PAYMENT_CONTAINER, paymentKey);
       const exitingPayments = customObject?.value;
-      if (!exitingPayments) {
-        logger.error('Update CustomObject fail : Selected payment option is not found');
-        return {
-          statusCode: 404,
-          statusMessage: 'Selected payment option is not found',
-        };
-      } else {
-        const dupplicate = exitingPayments.some(
-          (existing: {
-            paymentOptionKey: string;
-            token: string;
-            source: string;
-          }) =>
-            existing.paymentOptionKey === payment.key &&
-            existing.token === payment.token &&
-            existing.source === payment.source
-        );
-        if (dupplicate) {
-          logger.error('Update CustomObject fail : Duplicate payment option');
-          return {
-            statusCode: 400,
-            statusMessage: 'Duplicate payment option',
-          };
-        }
-      }
       logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
 
       const payload = await this.wrapPaymentCustomObject(
@@ -461,18 +436,20 @@ export class PaymentService {
       payment.token
     ) {
       logger.info(`Start retry payment process: ${id}`);
-      // TODO: STEP #1 - Validate Blacklist
+
+      // TODO: STEP #1 - Update custom object payment omise
+      const result = await this.updateCustomObject(id, ctOrder, payment);
+
+      // TODO: STEP #2 - Validate Blacklist
       if (validateList.includes('BLACKLIST')) {
         await this.validateBlacklist(ctOrder);
       }
 
-      // TODO: STEP #2 - Validate Campaign & Promotion Set
+      // TODO: STEP #3 - Validate Campaign & Promotion Set
       if (validateList.includes('CAMPAIGN')) {
         await this.validateCampaign(ctOrder);
       }
-
-      // TODO: STEP #3 - Update custom object payment omise
-      const result = await this.updateCustomObject(id, ctOrder, payment);
+      
       logger.info(`End retry payment process: ${id}`);
       if (result.statusCode == 200) {
         return ctOrder;
