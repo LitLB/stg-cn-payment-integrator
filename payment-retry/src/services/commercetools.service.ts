@@ -14,7 +14,11 @@ export const getOrderByID = async (orderID: string) => {
         return body
     } catch (error) {
         logger.error(`Get order by ID ${orderID} ${error}`)
-        return null
+        throw {
+            value: false,
+            statusCode: 500,
+            statusMessage: `Get order by ID ${orderID} ${error}`,
+          };
     }
 }
 
@@ -32,7 +36,11 @@ export const getCustomObject = async (container: string, key: string) => {
         return body
     } catch (error: any) {
         logger.error(`Get custom object by container ${container} and key ${key} ${error}`)
-        return null
+        throw {
+          value: false,
+          statusCode: 500,
+          statusMessage: `Get custom object by container ${container} and key ${key} ${error}`,
+        }
     }
 }
 
@@ -46,6 +54,10 @@ export const createOrUpdateCustomObject = async (payload: any) => {
         return body
     } catch (error: any) {
         logger.error(`Create or update custom object ${error}`)
-        return null
+        throw {
+            value: false,
+            statusCode: 500,
+            statusMessage: `Create or update custom object ${error}`,
+          };
     }
 }

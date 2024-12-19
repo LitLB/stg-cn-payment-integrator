@@ -400,6 +400,13 @@ export class PaymentService {
       const exitingPayments = customObject?.value;
       logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
 
+      if (! exitingPayments) {
+        logger.error('get CustomObject fail : Update payment custom object error');
+        return {
+          statusCode: 500,
+          statusMessage: 'get custom object error',
+        };
+      }
       const payload = await this.wrapPaymentCustomObject(
         PAYMENT_CONTAINER,
         paymentKey,
@@ -423,7 +430,7 @@ export class PaymentService {
       };
     } catch (error) {
       logger.error(`Bad request: ${JSON.stringify(error)}`);
-      return {
+      throw {
         statusCode: 500,
         statusMessage: `Bad request: ${JSON.stringify(error)}`,
       };
@@ -472,6 +479,9 @@ export class PaymentService {
     partailValidateList: any[] = []
   ): Promise<any> => {
     const defaultValidateList = ['BLACKLIST', 'CAMPAIGN'];
+      
+    try {
+
 
     let validateList = defaultValidateList;
     if (partailValidateList.length) {
@@ -519,6 +529,13 @@ export class PaymentService {
       logger.error('Status not match');
       return null;
     }
+
+    }catch (e) {
+      logger.error(e)
+      throw e
+    }
+
+    
   };
 
   public buildPaymentInfoRetry = () => {
