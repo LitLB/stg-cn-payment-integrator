@@ -11,6 +11,9 @@ import {
   createOrUpdateCustomObject,
 } from '../services/commercetools.service';
 import Joi from 'joi';
+import { IPaymentInfo } from '../interfaces/order-additional.interface';
+import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
+import { PAYMENT_STATES } from '../constants/payment.constant';
 
 const retrySchema = Joi.object({
   key: Joi.string().required().messages({
@@ -73,6 +76,25 @@ export class PaymentService {
           createdAt: new Date().toISOString(),
         },
       ],
+    };
+  };
+
+  public buildOrderAdditional = async (
+    container: string,
+    key: string,
+    exitingOrderAdditional: any
+  ) => {
+    const paymentInfo = [
+      ...exitingOrderAdditional.paymentInfo,
+      this.buildPaymentInfoRetry(),
+    ];
+
+    exitingOrderAdditional.paymentInfo = paymentInfo;
+
+    return {
+      container,
+      key,
+      value: exitingOrderAdditional
     };
   };
 
@@ -408,6 +430,41 @@ export class PaymentService {
     }
   }
 
+  private async updateOrderAdditional(id: string, ctOrder: any, payment: any) {
+    try {
+      const key: string = ctOrder.id;
+      const customObject = await getCustomObject(ORDER_ADDITIONAL_INFO, key);
+      const exitingOrderAdditional = customObject?.value;
+      logger.info(`Get Existing OrderAdditional: ${JSON.stringify(exitingOrderAdditional)}`);
+
+      const payload = await this.buildOrderAdditional(
+        ORDER_ADDITIONAL_INFO,
+        key,
+        exitingOrderAdditional
+      );
+      const result = await createOrUpdateCustomObject(payload);
+      if (!result) {
+        logger.error('Update OrderAdditional fail : Update payment custom object error');
+        return {
+          statusCode: 500,
+          statusMessage: 'Update OrderAdditional custom object error',
+        };
+      }
+      logger.info(`Update OrderAdditional custom object : ${key}`);
+
+      return {
+        statusCode: 200,
+        data: result,
+      };
+    } catch (error) {
+      logger.error(`Bad request: ${JSON.stringify(error)}`);
+      return {
+        statusCode: 500,
+        statusMessage: `Bad request: ${JSON.stringify(error)}`,
+      };
+    }
+  }
+
   public retryPayment = async (
     accessToken: any,
     payload: any,
@@ -439,6 +496,8 @@ export class PaymentService {
 
       // TODO: STEP #1 - Update custom object payment omise
       const result = await this.updateCustomObject(id, ctOrder, payment);
+      // TODO: STEP #1.1 - Update custom object order additional
+      const result = await this.updateOrderAdditional(id, ctOrder, payment);
 
       // TODO: STEP #2 - Validate Blacklist
       if (validateList.includes('BLACKLIST')) {
@@ -461,4 +520,18 @@ export class PaymentService {
       return null;
     }
   };
+
+  public buildPaymentInfoRetry = () => {
+      const paymentInfoRetry: IPaymentInfo = {
+        tmhAccountNumber: '',
+        bankAccount: '',
+        bankAccountName: '',
+        creditCardNumber: '',
+        created: new Date().toISOString(),
+        paymentState: PAYMENT_STATES.PENDING,
+        chargeId: ''
+      }
+
+      return paymentInfoRetry;
+  }
 }

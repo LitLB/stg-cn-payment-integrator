@@ -17,6 +17,7 @@ export interface IPaymentInfo {
     creditCardNumber: string
     created: string
     paymentState: string
+    chargeId?: string
 }
 
 export interface ICustomerInfo {
