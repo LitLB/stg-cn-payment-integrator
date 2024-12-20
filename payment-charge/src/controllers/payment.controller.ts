@@ -168,15 +168,15 @@ export const complete = async (req: Request, res: Response) => {
             if (!orderAdditional) {
                 logger.info(`Not Found OrderAdditional: ${order.id}`)
                 res.status(500).send()
-                return
+                return;
             }
-            const build = buildOrderAdditionalComplete(orderAdditional, charge)
-            const updateResult = await updateOrderAdditional(order.id, build.value)
+            const build = buildOrderAdditionalComplete(orderAdditional, charge);
+            const updateResult = await updateOrderAdditional(order.id, build.value);
             if (!updateResult) {
                 res.status(500).send()
-                return
+                return;
             }
-            logger.info(`Update OrderAdditional: ${updateResult.id}`)
+            logger.info(`Update OrderAdditional: ${updateResult.id}`);
         }
 
         res.status(200).send()
