@@ -1,5 +1,6 @@
 import { createApiRoot } from '../client/create.client.js'
 import { logger } from '../utils/logger.utils'
+import type { CustomObjectDraft, CustomObject } from '@commercetools/platform-sdk';
 
 const apiRoot = createApiRoot()
 
@@ -34,6 +35,7 @@ export const updateOrder = async (orderID: string, actions: any) => {
 }
 
 export const getCustomObject = async (container: string, key: string) => {
+    let result!: CustomObject;
     try {
         const { body } = await apiRoot
             .customObjects()
@@ -44,10 +46,10 @@ export const getCustomObject = async (container: string, key: string) => {
             .get()
             .execute()
 
-        return body
+        return body;
     } catch (error: any) {
         logger.error(`Get custom object by container ${container} and key ${key} ${error}`)
-        return null
+        return result;
     }
 }
 
@@ -110,5 +112,20 @@ export const updatePayment = async (paymentID: string, actions: any) => {
     } catch (error: any) {
         logger.error(`Update payment ID ${paymentID} ${error}`)
         return null
+    }
+}
+
+export const createOrUpdateCustomObject = async (customObjectDraft: CustomObjectDraft) => {
+    let result!: CustomObject;
+    try {
+        const { body } = await apiRoot
+            .customObjects()
+            .post({ body: customObjectDraft })
+            .execute()
+
+        return body;
+    } catch (error: any) {
+        logger.error(`Update CustomObject ${customObjectDraft} ${error}`)
+        return result;
     }
 }

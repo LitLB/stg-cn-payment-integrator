@@ -1,3 +1,11 @@
+import type { CustomObject, CustomObjectDraft, Cart, Order } from '@commercetools/platform-sdk';
+import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
+import { PAYMENT_STATES } from '../constants/payment.constant';
+import { createOrUpdateCustomObject } from './commercetools.service';
+import { IOrderAdditional, IPaymentInfo } from '../interfaces/order-additional.interface';
+import Omise from 'omise';
+import * as _ from 'lodash';
+
 export const wrapCustomTypeOrder = (version: number, prevCustom: any, body: any) => {
   return {
     version,
@@ -94,5 +102,107 @@ const wrapCustomFields = (prevCustom: any, body: any) => {
     termAndCondition_entryVersion: body.entryVersion,
     termAndCondition_acceptTnC: body.acceptTnC,
     ...prevCustom.fields
+  }
+}
+
+export const buildOrderAdditionalCharge = (orderAdditional: CustomObject, charge: Omise.Charges.ICharge) => {
+  try {
+    const chargeId = charge.id;
+    const paymentInfo = _.get(orderAdditional, 'value.paymentInfo', []);
+
+    paymentInfo.map((obj: any) => {
+      if (_.isEmpty(obj.chargeId) && obj.paymentState === 'Pending') _.set(obj, 'chargeId', chargeId)
+    });
+
+    orderAdditional.value.paymentInfo = paymentInfo;
+  } catch (err: any) {
+    console.error('Error buildOrderAdditionalCharge:', err);
+  }
+
+  return orderAdditional;
+}
+
+export const buildOrderAdditionalComplete = (orderAdditional: CustomObject, charge: Omise.Charges.ICharge) => {
+  try {
+    const paymentInfo = _.get(orderAdditional, 'value.paymentInfo', []);
+    const paymentState: PAYMENT_STATES = (charge.capture && charge.paid) ? PAYMENT_STATES.PAID : PAYMENT_STATES.FAILED
+
+    paymentInfo.map((obj: any) => {
+      if (!_.isEmpty(obj.chargeId) && obj.paymentState === 'Pending' && obj.chargeId === charge.id) {
+        _.set(obj, 'paymentState', paymentState);
+      }
+    });
+
+    orderAdditional.value.paymentInfo = paymentInfo;
+  } catch (err: any) {
+    console.error('Error order additional:', err);
+  }
+
+  return orderAdditional;
+}
+
+export const createOrderAdditional = async (
+  cart: Cart,
+  order: Order,
+) => {
+
+  const paymentInfo: IPaymentInfo = {
+      tmhAccountNumber: '',
+      bankAccount: '',
+      bankAccountName: '',
+      creditCardNumber: '',
+      created: new Date().toISOString(),
+      paymentState: PAYMENT_STATES.PENDING,
+  }
+
+  const orderAdditionalData: IOrderAdditional = {
+      orderInfo: { journey: _.get(order, 'custom.fields.journey') },
+      paymentInfo: [paymentInfo],
+      customerInfo: {
+          ipAddress: _.get(cart, 'ipAddress', ''),
+          googleID: _.get(cart, 'googleID', '')
+      },
+  }
+
+  await updateOrderAdditional(order.id, orderAdditionalData);
+
+  return true;
+};
+
+export const updateOrderAdditional = async (orderId: string, orderAdditional: IOrderAdditional) => {
+  const container = ORDER_ADDITIONAL_INFO;
+  const key = orderId;
+
+  try {
+    const updatedValue = orderAdditional;
+
+    // Create a new Custom Object Draft with the updated array
+    const customObjectDraft: CustomObjectDraft = {
+      container,
+      key,
+      value: updatedValue,
+    };
+
+    // Use createOrUpdateCustomObject to overwrite the existing Custom Object
+    const updatedObject = await createOrUpdateCustomObject(customObjectDraft);
+
+    return updatedObject;
+  } catch (err: any) {
+    if (err.statusCode === 404) {
+      // Custom Object does not exist, create it with the new transaction in an array
+      const customObjectDraft: CustomObjectDraft = {
+        container,
+        key,
+        value: orderAdditional,
+      };
+
+      const createdObject = await createOrUpdateCustomObject(customObjectDraft);
+
+      return createdObject;
+    } else {
+      // Log and rethrow other errors
+      console.error('Error adding order additional:', err);
+      throw err;
+    }
   }
 }

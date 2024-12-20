@@ -1,10 +1,11 @@
 import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
 import { getOrderByID, updateOrder, getCustomObject, createPayment, getPaymentByKey, getOrderByPaymentID, updatePayment } from '../services/commercetools.service'
-import { wrapCustomTypeOrder, wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail } from '../services/order.service'
+import { wrapCustomTypeOrder, wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail, buildOrderAdditionalCharge, buildOrderAdditionalComplete, updateOrderAdditional } from '../services/order.service'
 import { createCharge, wrapOmiseCharge } from '../services/omise.service'
 import { verifyPayment, wrapPayment, wrapUpdatePayment } from '../services/payment.service'
 import { closeCustomerSession } from '../services/talon-one.service'
+import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
 import Joi from 'joi';
 
 const PAYMENT_CONTAINER = 'payment-omise'
@@ -22,20 +23,19 @@ export const create = async (req: Request, res: Response) => {
         }
 
         const order = await getOrderByID(body.orderId)
-        
+
         if (order) {
             logger.info(`Start create charge process: ${order.id}`)
-            var payload = {}
-
+            let payload = {}
             payload = wrapCustomTypeOrder(order.version, order?.custom, body)
-            var orderResult = await updateOrder(order.id, payload)
+            let orderResult = await updateOrder(order.id, payload)
             if (!orderResult) {
                 res.status(500).send({ errors: [ 'Update acception T&C error' ] })
                 return
             }
             logger.info(`Update t&c order id: ${orderResult.id}`)
 
-            var customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
+            let customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
             const selectedPayment = customObject?.value?.[customObject?.value.length - 1]
             if (!selectedPayment) {
                 res.status(404).send({ errors: [ 'Selected payment option is not found' ] })
@@ -81,6 +81,15 @@ export const create = async (req: Request, res: Response) => {
             }
             logger.info(`Update order id: ${orderResult.id}`)
 
+            const orderAdditional = await getCustomObject(ORDER_ADDITIONAL_INFO, order.id)
+            const build = buildOrderAdditionalCharge(orderAdditional, charge)
+            const orderAdditionalResult = await updateOrderAdditional(order.id, build.value)
+            if (!orderAdditionalResult) {
+                res.status(500).send({ errors: [ 'Update OrderAdditional error' ] })
+                return
+            }
+            logger.info(`Update OrderAdditional: ${order.id}`)
+
             logger.info(`End create charge process: ${order.id}`)
             res.status(200).send({ authorize_uri: charge.authorize_uri })
             return
@@ -117,7 +126,7 @@ export const complete = async (req: Request, res: Response) => {
         logger.info(`Get payment id: ${payment.id}`)
         
         const orders = await getOrderByPaymentID(payment.id)
-        var order = orders[0]
+        const order = orders[0]
         if (!order) {
             res.status(500).send()
             return
@@ -130,7 +139,7 @@ export const complete = async (req: Request, res: Response) => {
             return
         }
 
-        var payload = {}
+        let payload = {}
         payload = (charge.capture && charge.paid) ? wrapUpdatePaymentSuccess(order.version) : wrapUpdatePaymentFail(order.version)
         const orderResult = await updateOrder(order.id, payload)
         if (!orderResult) {
@@ -154,6 +163,20 @@ export const complete = async (req: Request, res: Response) => {
             } else {
                 logger.info(`No cart in order: ${order.id}`)
             }
+
+            const orderAdditional = await getCustomObject(ORDER_ADDITIONAL_INFO, order.id)
+            if (!orderAdditional) {
+                logger.info(`Not Found OrderAdditional: ${order.id}`)
+                res.status(500).send()
+                return
+            }
+            const build = buildOrderAdditionalComplete(orderAdditional, charge)
+            const updateResult = await updateOrderAdditional(order.id, build.value)
+            if (!updateResult) {
+                res.status(500).send()
+                return
+            }
+            logger.info(`Update OrderAdditional: ${updateResult.id}`)
         }
 
         res.status(200).send()
