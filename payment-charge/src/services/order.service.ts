@@ -129,6 +129,10 @@ export const buildOrderAdditionalComplete = (orderAdditional: CustomObject, char
 
     paymentInfo.map((obj: any) => {
       if (!_.isEmpty(obj.chargeId) && obj.paymentState === 'Pending' && obj.chargeId === charge.id) {
+        _.set(obj, 'tmhAccountNumber', _.get(charge, 'source.phone_number', ''));
+        _.set(obj, 'bankAccount', _.get(charge, 'source.bank', ''));
+        _.set(obj, 'bankAccountName', _.get(charge, 'source.buyer_name', ''));
+        _.set(obj, 'creditCardNumber', `${_.get(charge, 'card.first_digits', '')}${_.get(charge, 'card.last_digits', '')}`);
         _.set(obj, 'paymentState', paymentState);
       }
     });

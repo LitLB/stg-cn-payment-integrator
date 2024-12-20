@@ -430,7 +430,7 @@ export class PaymentService {
     }
   }
 
-  private async updateOrderAdditional(id: string, ctOrder: any, payment: any) {
+  private async updateOrderAdditional(id: string, ctOrder: any) {
     try {
       const key: string = ctOrder.id;
       const customObject = await getCustomObject(ORDER_ADDITIONAL_INFO, key);
@@ -497,7 +497,7 @@ export class PaymentService {
       // TODO: STEP #1 - Update custom object payment omise
       const result = await this.updateCustomObject(id, ctOrder, payment);
       // TODO: STEP #1.1 - Update custom object order additional
-      const result = await this.updateOrderAdditional(id, ctOrder, payment);
+      await this.updateOrderAdditional(id, ctOrder);
 
       // TODO: STEP #2 - Validate Blacklist
       if (validateList.includes('BLACKLIST')) {
