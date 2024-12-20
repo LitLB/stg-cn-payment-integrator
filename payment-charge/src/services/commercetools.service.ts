@@ -9,7 +9,11 @@ export const getOrderByID = async (orderID: string) => {
         const { body } = await apiRoot
             .orders()
             .withId({ ID: orderID })
-            .get()
+            .get({
+                queryArgs: {
+                    expand: `paymentInfo.payments[*]`,
+                },
+            })
             .execute()
 
         return body
