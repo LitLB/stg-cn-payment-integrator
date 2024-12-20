@@ -2,10 +2,12 @@ import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
 import { getOrderByID, updateOrder, getCustomObject, createPayment, getPaymentByKey, getOrderByPaymentID, updatePayment } from '../services/commercetools.service'
 import { wrapCustomTypeOrder, wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail } from '../services/order.service'
-import { createCharge, wrapOmiseCharge } from '../services/omise.service'
+import { createCharge, retrieveCharge, wrapOmiseCharge } from '../services/omise.service'
 import { verifyPayment, wrapPayment, wrapUpdatePayment } from '../services/payment.service'
 import { closeCustomerSession } from '../services/talon-one.service'
+import { omiseConfig } from '../utils/config.utils'
 import Joi from 'joi';
+import dayjs from 'dayjs'
 
 const PAYMENT_CONTAINER = 'payment-omise'
 
@@ -44,20 +46,20 @@ export const create = async (req: Request, res: Response) => {
             logger.info(`Get seleted payment: ${JSON.stringify(selectedPayment)}`)
 
             customObject = await getCustomObject('paymentOptions', selectedPayment.paymentOptionKey)
-            const paymentConfig = customObject?.value
+            const paymentConfig = customObject
             if (!paymentConfig) {
                 res.status(404).send({ errors: [ 'Payment option configuration is not found' ] })
                 return
             }
             logger.info(`Get payment config: ${JSON.stringify(paymentConfig)}`)
 
-            if (!verifyPayment(paymentConfig, order.totalPrice)) {
+            if (!verifyPayment(paymentConfig.value, order.totalPrice)) {
                 res.status(400).send({ errors: [ 'Verify payment fail' ] })
                 return
             }
             logger.info(`Verifying payment success`)
 
-            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment)
+            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment, paymentConfig)
             const charge = await createCharge(payload)
             if (!charge) {
                 res.status(500).send({ errors: [ 'Create charge error' ] })
@@ -65,7 +67,7 @@ export const create = async (req: Request, res: Response) => {
             }
             logger.info(`Create omise charge id: ${charge.id}`)
 
-            payload = wrapPayment(selectedPayment.paymentOptionKey, charge, paymentConfig, order.totalPrice)
+            payload = wrapPayment(selectedPayment.paymentOptionKey, charge, paymentConfig.value, order.totalPrice)
             const payment = await createPayment(payload)
             if (!payment) {
                 res.status(500).send({ errors: [ 'Create payment error' ] })
@@ -82,7 +84,8 @@ export const create = async (req: Request, res: Response) => {
             logger.info(`Update order id: ${orderResult.id}`)
 
             logger.info(`End create charge process: ${order.id}`)
-            res.status(200).send({ authorize_uri: charge.authorize_uri })
+            const authorize_uri = selectedPayment.paymentOptionKey === 'promptpay' ? `${omiseConfig().merchant_url}/payment/qr-code?order=${order.id}` : charge.authorize_uri
+            res.status(200).send({ authorize_uri })
             return
 
         } else {
@@ -163,6 +166,65 @@ export const complete = async (req: Request, res: Response) => {
     } catch (error) {
         logger.error(`Bad request: ${JSON.stringify(error)}`)
         res.status(500).send()
+        return
+    }
+}
+
+export const fail = async (req: Request, res: Response) => {
+    try {
+        const id = req.params.id
+        logger.info(`Fail payment order: ${id}`)
+        logger.info(`Start fail charge process: ${id}`)
+
+        const order = await getOrderByID(id)
+        if (!order) {
+            res.status(500).send(`Order ${id} not found`)
+            return
+        }
+        logger.info(`Get order id: ${order.id}`)
+
+        if (order.orderState !== 'Open' || order.paymentState === 'Paid') {
+            logger.info(`Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update`)
+            res.status(500).send(`Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update`)
+            return
+        }
+
+        var payload = {}
+        payload = wrapUpdatePaymentFail(order.version)
+        const orderResult = await updateOrder(order.id, payload)
+        if (!orderResult) {
+            res.status(500).send(`Update order ${order.id}`)
+            return
+        }
+        logger.info(`Update order id: ${orderResult.id}`)
+
+        if (!order.paymentInfo?.payments) {
+            res.status(500).send(`Order ${order.id} payment not found`)
+            return
+        }
+
+        const payment = order.paymentInfo?.payments[order.paymentInfo?.payments.length - 1]?.obj
+        if (!payment) {
+            res.status(500).send(`Order ${order.id} payment info not found`)
+            return
+        }
+        const charge = await retrieveCharge(payment?.key)
+        const now = dayjs().toISOString()
+        payload = wrapUpdatePayment(payment.version, charge, now)
+        const paymentResult = await updatePayment(payment.id, payload)
+        if (!paymentResult) {
+            res.status(500).send(`Update payment ${payment.id} fail`)
+            return
+        }
+        logger.info(`Update payment id: ${paymentResult.id}`)
+
+        res.status(200).send()
+        logger.info(`End fail charge process: ${order.id}`)
+        return
+
+    } catch (error) {
+        logger.error(`Bad request: ${JSON.stringify(error)}`)
+        res.status(500).send({error})
         return
     }
 }

@@ -67,6 +67,8 @@ const wrapCustomType = (charge: any) => {
   const cardName = charge?.card?.name
   const cardLastDigits = charge?.card?.last_digits
   const installmentTerm = charge?.source?.installment_term?.toString()
+  const promptPayQrCode = charge?.source?.scannable_code?.image?.download_uri
+  const expiresAt = charge?.expires_at
   return {
     custom: {
       type: {
@@ -76,6 +78,8 @@ const wrapCustomType = (charge: any) => {
         ...{ cardName },
         ...{ cardLastDigits },
         ...{ installmentTerm },
+        ...{ promptPayQrCode },
+        ...{ expiresAt }
       }
     }
   }
