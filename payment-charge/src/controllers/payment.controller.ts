@@ -27,6 +27,12 @@ export const create = async (req: Request, res: Response) => {
         const order = await getOrderByID(body.orderId)
 
         if (order) {
+            if (order.orderState !== 'Open' || order.paymentState === 'Paid') {
+                logger.info(`Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update`)
+                res.status(500).send({ errors: [ 'OrderState and PaymentState can not charge' ] })
+                return
+            }
+
             logger.info(`Start create charge process: ${order.id}`)
             let payload = {}
             payload = wrapCustomTypeOrder(order.version, order?.custom, body)
@@ -201,45 +207,42 @@ export const fail = async (req: Request, res: Response) => {
 
         const order = await getOrderByID(id)
         if (!order) {
-            res.status(500).send(`Order ${id} not found`)
+            res.status(500).send({ errors: [ `Order ${id} not found` ] })
             return
         }
         logger.info(`Get order id: ${order.id}`)
 
         if (order.orderState !== 'Open' || order.paymentState === 'Paid') {
             logger.info(`Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update`)
-            res.status(500).send(`Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update`)
+            res.status(500).send({ errors: [ `Order ${order.id} orderState = ${order.orderState} and paymentState = ${order.paymentState} can not update` ] })
             return
         }
 
         var payload = {}
+
+        const payment = order.paymentInfo?.payments?.[order.paymentInfo?.payments.length - 1]?.obj
+        if (payment) {
+            const charge = await retrieveCharge(payment?.key)
+            const now = dayjs().toISOString()
+
+            if (charge && (payment && payment.transactions.length < 2)) {
+                payload = wrapUpdatePayment(payment.version, charge, now)
+                const paymentResult = await updatePayment(payment.id, payload)
+                if (!paymentResult) {
+                    res.status(500).send({ errors: [ `Update payment ${payment.id} fail` ] })
+                    return
+                }
+                logger.info(`Update payment id: ${paymentResult.id}`)
+            }
+        }
+
         payload = wrapUpdatePaymentFail(order.version)
         const orderResult = await updateOrder(order.id, payload)
         if (!orderResult) {
-            res.status(500).send(`Update order ${order.id}`)
+            res.status(500).send({ errors: [ `Update order ${order.id}` ] })
             return
         }
         logger.info(`Update order id: ${orderResult.id}`)
-
-        if (!order.paymentInfo?.payments) {
-            res.status(500).send(`Order ${order.id} payment not found`)
-            return
-        }
-
-        const payment = order.paymentInfo?.payments[order.paymentInfo?.payments.length - 1]?.obj
-        if (!payment) {
-            res.status(500).send(`Order ${order.id} payment info not found`)
-            return
-        }
-        const charge = await retrieveCharge(payment?.key)
-        const now = dayjs().toISOString()
-        payload = wrapUpdatePayment(payment.version, charge, now)
-        const paymentResult = await updatePayment(payment.id, payload)
-        if (!paymentResult) {
-            res.status(500).send(`Update payment ${payment.id} fail`)
-            return
-        }
-        logger.info(`Update payment id: ${paymentResult.id}`)
 
         res.status(200).send()
         logger.info(`End fail charge process: ${order.id}`)
@@ -247,7 +250,7 @@ export const fail = async (req: Request, res: Response) => {
 
     } catch (error) {
         logger.error(`Bad request: ${JSON.stringify(error)}`)
-        res.status(500).send({error})
+        res.status(500).send({ errors: [ error ] })
         return
     }
 }
@@ -260,6 +263,10 @@ const chargeSchema = Joi.object({
     entryVersion: Joi.number().required().messages({
         'number.base': 'entryVersion must be a number.',
         'any.required': 'entryVersion is required.',
+    }),
+    entryLanguage: Joi.string().required().messages({
+        'string.empty': 'entryLanguage must be a non-empty string.',
+        'any.required': 'entryLanguage is required.',
     }),
     orderId: Joi.string()
         .pattern(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)

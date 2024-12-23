@@ -100,6 +100,7 @@ const wrapCustomFields = (prevCustom: any, body: any) => {
   return {
     termAndCondition_entryUid: body.entryUid,
     termAndCondition_entryVersion: body.entryVersion,
+    termAndCondition_entryLanguage: body.entryLanguage,
     termAndCondition_acceptTnC: body.acceptTnC,
     ...prevCustom.fields
   }
