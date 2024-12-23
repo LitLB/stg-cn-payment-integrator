@@ -479,7 +479,7 @@ export class PaymentService {
       const exitingPayments = customObject?.value;
       logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
 
-      if (! exitingPayments) {
+      if (!exitingPayments) {
         logger.error('get CustomObject fail : Update payment custom object error');
         return {
           statusCode: 500,
@@ -583,10 +583,10 @@ export class PaymentService {
     ) {
       logger.info(`Start retry payment process: ${id}`);
 
-      // TODO: STEP #1 - Update custom object payment omise
-      const result = await this.updateCustomObject(id, ctOrder, payment);
-      // TODO: STEP #1.1 - Update custom object order additional
-      await this.updateOrderAdditional(id, ctOrder);
+      // // TODO: STEP #1 - Update custom object payment omise
+      // const result = await this.updateCustomObject(id, ctOrder, payment);
+      // // TODO: STEP #1.1 - Update custom object order additional
+      // await this.updateOrderAdditional(id, ctOrder);
 
       // TODO: STEP #2 - Validate Blacklist
       if (validateList.includes('BLACKLIST')) {
