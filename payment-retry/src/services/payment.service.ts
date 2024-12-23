@@ -15,6 +15,37 @@ import { IPaymentInfo } from '../interfaces/order-additional.interface';
 import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
 import { PAYMENT_STATES } from '../constants/payment.constant';
 
+
+interface ShippingAddress {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  city: string;
+  district: string;
+  postcode: string;
+  subDistrict: string;
+}
+
+interface paymentCreditCardNumber {
+  firstDigits: string;
+  lastDigits: string;
+}
+
+interface CnCartOrderBody {
+  id?: string;
+  journey: string;
+  email: string;
+  deliveryContactNumber: string;
+  deliveryContactName: string;
+  paymentTMNAccountNumber?: string;
+  paymentCreditCardNumber?: paymentCreditCardNumber;
+  googleID?: string;
+  ipAddress?: string;
+  shippingAddress?: ShippingAddress;
+  custom?: any
+}
+
 const retrySchema = Joi.object({
   key: Joi.string().required().messages({
     'string.empty': 'key must be a non-empty string.',
@@ -313,20 +344,68 @@ export class PaymentService {
     return orderDetails;
   };
 
-  private async validateBlacklist(ctOrder: any) {
+  private async validateBlacklist(ctOrder: CnCartOrderBody) {
     try {
-      // return true
-      const { custom: orderCustomField, shippingAddress } = ctOrder;
+      const  validateFields = (
+        fields: string[],
+        data: Record<string, any>
+      ): string[] => fields.filter((field) => !data?.[field]);
+
+      const missingFields = validateFields(
+        ['journey', 'email', 'deliveryContactNumber', 'deliveryContactName'],
+        ctOrder,
+      );
+  
+      if (missingFields.length > 0) {
+        return {
+          status: false,
+          statusCode: 400,
+          statusMessage: `${missingFields.join(', ')} is require`,
+        };
+      }
+  
+      if (ctOrder.shippingAddress) {
+        const missingShippingFields = validateFields(
+          ['firstName','lastName','phnoe', 'email', 'city', 'postcode', 'subDistrict', 'district'],
+          ctOrder.shippingAddress
+        );
+  
+        if (missingShippingFields.length > 0) {
+          return {
+            status: false,
+            statusCode: 400,
+            statusMessage: `${missingShippingFields.join(
+              ', '
+            )} of shippingAddress is require`,
+          };
+        }
+      }
+  
+      if (ctOrder.paymentCreditCardNumber) {
+        const missingPaymentCreditCardNumberFields = validateFields(
+          ['firstDigits', 'lastDigits'],
+          ctOrder.paymentCreditCardNumber
+        );
+  
+        if (missingPaymentCreditCardNumberFields.length > 0) {
+          return {
+            status: false,
+            statusCode: 400,
+            statusMessage: `${missingPaymentCreditCardNumberFields.join(
+              ', '
+            )} of paymentCreditCardNumber is require`,
+          };
+        }
+      }
+      const { custom: orderCustomField, shippingAddress, paymentCreditCardNumber } = ctOrder;
+      const { firstName, lastName, phone, email } = shippingAddress as ShippingAddress
       const journey = orderCustomField?.fields?.journey;
       const body: any = {
         journey /* Mandarory */,
-        // paymentCreditCardNumber: {
-        //     'firstDigits': null,
-        //     'lastDigits': '1234'
-        // }
-        email: shippingAddress.email /* Mandarory */,
-        deliveryContactNumber: shippingAddress.phone /* Mandarory */,
-        deliveryContactName: `${shippingAddress.firstName} ${shippingAddress.lastName}` /* Mandarory */,
+        paymentCreditCardNumber: paymentCreditCardNumber,
+        email: email /* Mandarory */,
+        deliveryContactNumber: phone /* Mandarory */,
+        deliveryContactName: `${firstName} ${lastName}` /* Mandarory */,
       };
       const response = await this.blacklistService.checkBlacklist(body);
       if (!response?.status) {
@@ -551,4 +630,5 @@ export class PaymentService {
 
       return paymentInfoRetry;
   }
+
 }
