@@ -583,10 +583,10 @@ export class PaymentService {
     ) {
       logger.info(`Start retry payment process: ${id}`);
 
-      // // TODO: STEP #1 - Update custom object payment omise
-      // const result = await this.updateCustomObject(id, ctOrder, payment);
-      // // TODO: STEP #1.1 - Update custom object order additional
-      // await this.updateOrderAdditional(id, ctOrder);
+      // TODO: STEP #1 - Update custom object payment omise
+      const result = await this.updateCustomObject(id, ctOrder, payment);
+      // TODO: STEP #1.1 - Update custom object order additional
+      await this.updateOrderAdditional(id, ctOrder);
 
       // TODO: STEP #2 - Validate Blacklist
       if (validateList.includes('BLACKLIST')) {
