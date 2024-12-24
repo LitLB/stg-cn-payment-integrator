@@ -101,8 +101,8 @@ export class PaymentService {
         {
           paymentOptionContainer: 'paymentOptions',
           paymentOptionKey: payment.key,
-          source: payment.source || null,
-          token: payment.token || null,
+          source: payment?.source || null,
+          token: payment?.token || null,
           additionPaymentData,
           createdAt: new Date().toISOString(),
         },
@@ -577,9 +577,7 @@ export class PaymentService {
       ctOrder?.orderState == 'Open' &&
       ['Failed','Pending'].includes(ctOrder?.paymentState) &&
       ctOrder?.state?.obj?.key == 'payment_failed' &&
-      payment &&
-      payment.source &&
-      payment.token
+      payment
     ) {
       logger.info(`Start retry payment process: ${id}`);
 
