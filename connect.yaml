@@ -98,4 +98,10 @@ deployAs:
         - key: AWS_SECRET_ACCESS_KEY
           description: AWS secret access key
           required: true
+        - key: OMISE_PUBLIC_KEY
+          description: omise public key
+          required: true
+        - key: OMISE_SECRET_KEY
+          description: omise secret key
+          required: true
 
