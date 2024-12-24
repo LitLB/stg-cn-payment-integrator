@@ -13,7 +13,7 @@ export interface IOrderInfo {
 export interface IPaymentInfo {
     tmhAccountNumber: string
     bankAccount: string
-    bankAccountName: string
+    bankAccountName: string|null
     creditCardNumber: string
     created: string
     paymentState: string
