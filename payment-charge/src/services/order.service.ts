@@ -6,22 +6,6 @@ import { IOrderAdditional, IPaymentInfo } from '../interfaces/order-additional.i
 import Omise from 'omise';
 import * as _ from 'lodash';
 
-export const wrapCustomTypeOrder = (version: number, prevCustom: any, body: any) => {
-  return {
-    version,
-    actions: [
-      {
-        action: 'setCustomType',
-        type: {
-          typeId: "type",
-          key: "cartOrderCustomType"
-        },
-        fields: wrapCustomFields(prevCustom, body)
-      }
-    ]
-  }
-}
-
 export const wrapUpdatePaymentVerified = (version: number, paymentID: string) => {
   return {
     version,
@@ -93,16 +77,6 @@ const wrapPayment = (paymentID: string) => {
       type: 'payment',
       id: paymentID
     }
-  }
-}
-
-const wrapCustomFields = (prevCustom: any, body: any) => {
-  return {
-    termAndCondition_entryUid: body.entryUid,
-    termAndCondition_entryVersion: body.entryVersion,
-    termAndCondition_entryLanguage: body.entryLanguage,
-    termAndCondition_acceptTnC: body.acceptTnC,
-    ...prevCustom.fields
   }
 }
 

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
 import { getOrderByID, updateOrder, getCustomObject, createPayment, getPaymentByKey, getOrderByPaymentID, updatePayment } from '../services/commercetools.service'
-import { wrapCustomTypeOrder, wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail, buildOrderAdditionalCharge, buildOrderAdditionalComplete, updateOrderAdditional } from '../services/order.service'
+import { wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail, buildOrderAdditionalCharge, buildOrderAdditionalComplete, updateOrderAdditional } from '../services/order.service'
 import { createCharge, retrieveCharge, wrapOmiseCharge } from '../services/omise.service'
 import { verifyPayment, wrapPayment, wrapUpdatePayment } from '../services/payment.service'
 import { closeCustomerSession } from '../services/talon-one.service'
@@ -15,7 +15,7 @@ const PAYMENT_CONTAINER = 'payment-omise'
 export const create = async (req: Request, res: Response) => {
     try {
         const body = req.body
-        logger.info(`Accept T&C Request: ${JSON.stringify(body)}`)
+        logger.info(`Create Charge Request: ${JSON.stringify(body)}`)
 
         const { error } = chargeSchema.validate(body, { abortEarly: false });
 
@@ -35,13 +35,6 @@ export const create = async (req: Request, res: Response) => {
 
             logger.info(`Start create charge process: ${order.id}`)
             let payload = {}
-            payload = wrapCustomTypeOrder(order.version, order?.custom, body)
-            let orderResult = await updateOrder(order.id, payload)
-            if (!orderResult) {
-                res.status(500).send({ errors: [ 'Update acception T&C error' ] })
-                return
-            }
-            logger.info(`Update t&c order id: ${orderResult.id}`)
 
             let customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
             const selectedPayment = customObject?.value?.[customObject?.value.length - 1]
@@ -81,8 +74,8 @@ export const create = async (req: Request, res: Response) => {
             }
             logger.info(`Create payment id: ${payment.id}`)
             
-            payload = wrapUpdatePaymentVerified(orderResult.version, payment.id)
-            orderResult = await updateOrder(order.id, payload)
+            payload = wrapUpdatePaymentVerified(order.version, payment.id)
+            let orderResult = await updateOrder(order.id, payload)
             if (!orderResult) {
                 res.status(500).send({ errors: [ 'Update order error' ] })
                 return
@@ -256,18 +249,6 @@ export const fail = async (req: Request, res: Response) => {
 }
 
 const chargeSchema = Joi.object({
-    entryUid: Joi.string().required().messages({
-        'string.empty': 'entryUid must be a non-empty string.',
-        'any.required': 'entryUid is required.',
-    }),
-    entryVersion: Joi.number().required().messages({
-        'number.base': 'entryVersion must be a number.',
-        'any.required': 'entryVersion is required.',
-    }),
-    entryLanguage: Joi.string().required().messages({
-        'string.empty': 'entryLanguage must be a non-empty string.',
-        'any.required': 'entryLanguage is required.',
-    }),
     orderId: Joi.string()
         .pattern(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
         .required()
@@ -275,10 +256,6 @@ const chargeSchema = Joi.object({
             'string.empty': 'orderId must be a non-empty string.',
             'string.pattern.base': 'orderId must be a valid UUID.',
             'any.required': 'orderId is required.',
-        }),
-    acceptTnC: Joi.boolean().required().messages({
-        'boolean.base': 'acceptTnC must be a boolean.',
-        'any.required': 'acceptTnC is required.',
-    }),
+        })
 });
 
