@@ -14,6 +14,7 @@ import Joi from 'joi';
 import { IPaymentInfo } from '../interfaces/order-additional.interface';
 import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
 import { PAYMENT_STATES } from '../constants/payment.constant';
+import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 
 
 interface ShippingAddress {
@@ -328,12 +329,8 @@ export class PaymentService {
         statusMessage: 'Order ID is required',
       };
     }
-
-    const commercetoolsMeOrderClient = new CommercetoolsMeOrderClient(
-      accessToken
-    );
-
-    const orderDetails = await commercetoolsMeOrderClient.getOrder(id);
+    const orderDetails = await commercetoolsOrderClient.getOrderById(id);
+    
     if (!orderDetails) {
       throw {
         statusCode: 404,
@@ -576,7 +573,6 @@ export class PaymentService {
     if (
       ctOrder?.orderState == 'Open' &&
       ['Failed','Pending'].includes(ctOrder?.paymentState) &&
-      ctOrder?.state?.obj?.key == 'payment_failed' &&
       payment
     ) {
       logger.info(`Start retry payment process: ${id}`);

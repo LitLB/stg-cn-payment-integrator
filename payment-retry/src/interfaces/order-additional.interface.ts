@@ -25,3 +25,7 @@ export interface ICustomerInfo {
     googleID: string
 }
   
+export interface IClientInfo {
+    ip: string
+    googleId: string
+}

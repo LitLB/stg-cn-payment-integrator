@@ -1,5 +1,3 @@
-// server/adapters/me/ct-me-order-client.ts
-
 import type {
   ApiRoot,
   Order,
