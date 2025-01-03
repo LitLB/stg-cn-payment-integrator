@@ -1,5 +1,9 @@
 import * as talonOne from "talon_one";
 import { readConfiguration } from "../utils/config.utils";
+import { HTTP_STATUSES } from "../constants/http.constant";
+import { ApiResponse } from "../interfaces/response.interface";
+import { logger } from "../utils/logger.utils";
+import { validateCouponLimit } from "../validators/coupon.validator";
 
 class TalonOneIntegrationAdapter {
 	private readonly integrationApi: talonOne.IntegrationApi;
@@ -11,7 +15,6 @@ class TalonOneIntegrationAdapter {
 		api_key_v1.apiKeyPrefix = readConfiguration().t1.prefixApiKey;
 		this.integrationApi = new talonOne.IntegrationApi();
 	}
-
 
 	// ! Used to retrieve only closed customer sessions because the response is a snapshot effect.
 	getCustomerSession(customerSessionId: string) {
@@ -70,7 +73,8 @@ class TalonOneIntegrationAdapter {
 					attributes: {
 						product_type: change.productType,
 						product_group: change.productGroup,
-						...(change.addOnGroup ? { add_on_group: change.addOnGroup } : {})
+						...(change.addOnGroup ? { add_on_group: change.addOnGroup } : {}),
+						...(change.freeGiftGroup ? { free_gift_group: change.freeGiftGroup } : {}),
 					}
 				});
 			}
@@ -96,13 +100,13 @@ class TalonOneIntegrationAdapter {
 	}) {
 		const { lineItems } = ctCartData
 
-		const campaignGroup = 'mass'
-		const journey = 'device_only'
 		const cartItems = lineItems.map((item: any) => {
 			const { quantity, price, variant, custom } = item
 			const productType = custom.fields.productType
 			const productGroup = custom.fields.productGroup
 			const addOnGroup = custom.fields.addOnGroup
+			const freeGiftGroup = custom.fields.freeGiftGroup
+
 			return {
 				sku: variant.sku,
 				quantity,
@@ -110,7 +114,8 @@ class TalonOneIntegrationAdapter {
 				attributes: {
 					product_type: productType,
 					product_group: productGroup,
-					...(addOnGroup ? { add_on_group: addOnGroup } : {})
+					...(addOnGroup ? { add_on_group: addOnGroup } : {}),
+					...(freeGiftGroup ? { free_gift_group: freeGiftGroup } : {}),
 				}
 			}
 		})
@@ -136,6 +141,58 @@ class TalonOneIntegrationAdapter {
 				"coupons"
 			]
 		}
+	}
+
+	async manageCouponsById(
+		id: any,
+		couponCodes: string[],
+		removeCouponCodes: string[],
+	): Promise<{ applyCoupons: string[], error: ApiResponse | undefined }> {
+
+		// Get the customer session from the adapter
+		let customerSession;
+		try {
+			customerSession = await talonOneIntegrationAdapter.getCustomerSession(id);
+		} catch (error: any) {
+			logger.info('TalonOne getCustomerSession error', error);
+			return {
+				applyCoupons: [], error: {
+					statusCode: HTTP_STATUSES.BAD_REQUEST,
+					errorCode: "APPLIYED_COUPON_CT_FAILED",
+					statusMessage: `No products found.`,
+				}
+			};
+		}
+
+		// Initialize applyCoupons with the current coupon codes
+		let applyCoupons = [...couponCodes];
+
+		// Merge and deduplicate coupon codes from the customer session
+		if (couponCodes.length > 0 && customerSession?.customerSession?.couponCodes?.length > 0) {
+			applyCoupons = Array.from(new Set([...couponCodes, ...customerSession.customerSession.couponCodes]));
+		}
+
+		// Identify coupons to remove based on session effects
+		const removeCodeEff = customerSession.effects
+			.filter(
+				(effect: { effectType: string; props: { value: string } }) =>
+					effect.effectType === 'rejectCoupon' && !couponCodes.includes(effect.props.value)
+			)
+			.map((effect: { props: { value: string } }) => effect.props.value);
+
+		removeCouponCodes = [...removeCouponCodes, ...removeCodeEff]
+		// Validate coupon limit
+		const validationError = validateCouponLimit(applyCoupons.length);
+		if (validationError) {
+			return { applyCoupons: [], error: validationError };
+		}
+
+		// Remove invalid coupons from applyCoupons
+		if (removeCouponCodes.length > 0) {
+			applyCoupons = applyCoupons.filter(item => !removeCouponCodes.includes(item));
+		}
+
+		return { applyCoupons, error: undefined };
 	}
 }
 

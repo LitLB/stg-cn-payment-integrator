@@ -1,6 +1,7 @@
 // cart/src/adapters/ct-t1.adapter.ts
 
 import {
+    Cart,
     CartAddCustomLineItemAction,
     CartAddLineItemAction,
     CartChangeCustomLineItemMoneyAction,
@@ -9,6 +10,10 @@ import {
 } from '@commercetools/platform-sdk';
 import { readConfiguration } from '../utils/config.utils';
 import { COUPON_CUSTOM_EFFECT } from '../constants/cart.constant';
+import { talonOneIntegrationAdapter } from './talon-one.adapter';
+import { logger } from '../utils/logger.utils';
+import { HTTP_STATUSES } from '../constants/http.constant';
+import { ICoupon } from '../interfaces/coupon.interface';
 
 export class TalonOneCouponAdapter {
     private ctpAddCustomCouponLineItemPrefix: string;
@@ -26,6 +31,7 @@ export class TalonOneCouponAdapter {
         customEffects: any[];
         couponIdToCode: { [key: number]: string };
         couponIdToEffects: { [key: number]: any[] };
+        applyCoupons: { code: string; }[];
     } {
         const updateActions: CartUpdateAction[] = [];
         const acceptedCoupons: string[] = [];
@@ -33,6 +39,7 @@ export class TalonOneCouponAdapter {
         const customEffects: any[] = [];
         const couponIdToCode: { [key: number]: string } = {};
         const couponIdToEffects: { [key: number]: any[] } = {};
+        const applyCoupons: { code: string; }[] = [];
 
         // Process effects to build mappings
         effects.forEach(effect => {
@@ -48,6 +55,9 @@ export class TalonOneCouponAdapter {
             switch (effectType) {
                 case 'acceptCoupon':
                     acceptedCoupons.push(props.value);
+                    applyCoupons.push({
+                        code: props.value,
+                    });
                     if (triggeredByCoupon) {
                         couponIdToCode[triggeredByCoupon] = props.value;
                     }
@@ -69,8 +79,9 @@ export class TalonOneCouponAdapter {
                     }
                     break;
 
-                // Handle other effect types if needed
                 default:
+                    // do nothing
+
                     break;
             }
         });
@@ -82,24 +93,25 @@ export class TalonOneCouponAdapter {
             customEffects,
             couponIdToCode,
             couponIdToEffects,
+            applyCoupons,
         };
     }
 
     public buildCouponActions(
-        cart: any,
+        ctCart: Cart,
         processedEffects: {
             acceptedCoupons: string[];
             rejectedCoupons: { code: string; reason: string }[];
             couponIdToCode: { [key: number]: string };
             couponIdToEffects: { [key: number]: any[] };
         }
-    ): CartUpdateAction[] {
+    ): { updateActions: CartUpdateAction[]; couponsInformation: any[] } {
         const updateActions: CartUpdateAction[] = [];
-
-        const { acceptedCoupons, rejectedCoupons, couponIdToCode, couponIdToEffects } = processedEffects;
+        const { acceptedCoupons, couponIdToCode, couponIdToEffects } = processedEffects;
 
         // Keep track of coupons that have custom line items
         const couponsWithCustomLineItems = new Set<string>();
+        const couponsInformation: any[] = [];
 
         // Process accepted coupons and their associated effects
         for (const triggeredByCoupon in couponIdToCode) {
@@ -111,7 +123,7 @@ export class TalonOneCouponAdapter {
 
                 switch (effectType) {
                     case 'setDiscount':
-                        this.handleSetDiscountEffect(cart, updateActions, couponCode, props);
+                        this.handleSetDiscountEffect(ctCart, updateActions, couponCode, props);
                         couponsWithCustomLineItems.add(couponCode);
                         break;
 
@@ -119,27 +131,32 @@ export class TalonOneCouponAdapter {
                         this.handleAddFreeItemEffect(updateActions, props);
                         break;
 
-                    // Handle other effect types if needed
+                    case 'customEffect':
+                        couponsInformation.push(this.prepareCouponInformation(couponCode, props));
+                        break;
+
                     default:
+                        // do nothing
+
                         break;
                 }
             });
         }
 
         // Remove custom line items for rejected or missing coupons
-        this.removeInvalidCustomLineItems(cart, updateActions, couponsWithCustomLineItems, acceptedCoupons);
+        this.removeInvalidCustomLineItems(ctCart, updateActions, couponsWithCustomLineItems, acceptedCoupons);
 
-        return updateActions;
+        return { updateActions, couponsInformation };
     }
 
     private handleSetDiscountEffect(
-        cart: any,
+        ctCart: Cart,
         updateActions: CartUpdateAction[],
         couponCode: string,
         props: any
     ): void {
         const slug = `${this.ctpAddCustomCouponLineItemPrefix}${couponCode}`;
-        const existingCustomLineItem = cart.customLineItems.find(
+        const existingCustomLineItem = ctCart.customLineItems.find(
             (item: any) => item.slug === slug
         );
 
@@ -152,7 +169,7 @@ export class TalonOneCouponAdapter {
                 name: { en: `${this.ctpAddCustomCouponLineItemPrefix}${couponCode}` },
                 money: {
                     centAmount: discountAmount,
-                    currencyCode: cart.totalPrice.currencyCode,
+                    currencyCode: ctCart.totalPrice.currencyCode,
                 },
                 quantity: 1,
                 slug,
@@ -172,12 +189,12 @@ export class TalonOneCouponAdapter {
                     customLineItemId: existingCustomLineItem.id,
                     money: {
                         centAmount: discountAmount,
-                        currencyCode: cart.totalPrice.currencyCode,
+                        currencyCode: ctCart.totalPrice.currencyCode,
                     },
                 };
                 updateActions.push(updateCustomLineItem);
             } else {
-                // console.info(`Custom line item with slug "${slug}" already has the correct discount amount.`);
+                logger.info(`Custom line item with slug "${slug}" already has the correct discount amount.`);
             }
         }
     }
@@ -209,13 +226,13 @@ export class TalonOneCouponAdapter {
     }
 
     private removeInvalidCustomLineItems(
-        cart: any,
+        ctCart: Cart,
         updateActions: CartUpdateAction[],
         couponsWithCustomLineItems: Set<string>,
         acceptedCoupons: string[]
     ): void {
         // Get all custom line items that are coupon discounts
-        const couponCustomLineItems = cart.customLineItems.filter((item: any) =>
+        const couponCustomLineItems = ctCart.customLineItems.filter((item: any) =>
             item.slug.startsWith(this.ctpAddCustomCouponLineItemPrefix)
         );
 
@@ -234,5 +251,102 @@ export class TalonOneCouponAdapter {
                 updateActions.push(removeAction);
             }
         });
+    }
+
+    async getCouponEffectsByCtCartId(id: any, lineItems: any): Promise<ICoupon> {
+        const defaultCoupons: ICoupon = { coupons: { acceptedCoupons: [], rejectedCoupons: [] } };
+
+        // Early return if no line items are provided
+        if (lineItems.length <= 0) {
+            return defaultCoupons;
+        }
+
+        try {
+            const { effects: talonEffects } = await talonOneIntegrationAdapter.getCustomerSession(id);
+            console.log('talonEffects',talonEffects);
+            
+
+            const { applyCoupons: acceptedCoupons, rejectedCoupons } = this.processCouponEffects(talonEffects);
+            console.log('acceptedCoupons, rejectedCoupons',acceptedCoupons, rejectedCoupons);
+
+            return { coupons: { acceptedCoupons, rejectedCoupons } };
+        } catch (error: any) {
+            logger.error("cartService.checkout.talonOneCouponAdapter.getCouponEffectsByCtCartId.error: ", error);
+
+            return defaultCoupons;
+        }
+    }
+
+    async fetchCouponEffectsAndUpdateActionsById(profileId: string, ctCart: Cart, couponsEffects: any) {
+        try {
+            if (couponsEffects.acceptedCoupons.length <= 0) {
+                return { couponsEffects };
+            }
+
+            // Step 1: Extract coupon codes
+            let couponCodes: string[] = couponsEffects.acceptedCoupons.map((coupon: { code: string }) => coupon.code);
+
+            // Merge and deduplicate coupon codes from couponsEffects rejectedCoupons
+            if (couponsEffects?.rejectedCoupons?.length > 0) {
+                const rejectedCouponCodes: string[] = couponsEffects.rejectedCoupons.map((coupon: { code: string }) => coupon.code);
+                couponCodes = Array.from(new Set([...couponCodes, ...rejectedCouponCodes]));
+            }
+
+            // Step 2: Build the customer session payload
+            const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
+                profileId,
+                ctCartData: ctCart,
+                couponCodes
+            });
+
+            let updatedCustomerSession;
+
+            try {
+                // Step 3: Update the customer session with TalonOne
+                updatedCustomerSession = await talonOneIntegrationAdapter.updateCustomerSession(profileId, customerSessionPayload);
+            } catch (error: any) {
+                logger.info('TalonOne updateCustomerSession error', error);
+                throw {
+                    statusCode: HTTP_STATUSES.BAD_REQUEST,
+                    errorCode: "CHECKOUT_CT_FAILED",
+                    statusMessage: `An error occurred while updating the customer session in TalonOne.`
+                };
+            }
+
+            // Step 4: Process coupon effects
+            const talonEffects = updatedCustomerSession.effects;
+            const processedCouponEffects = this.processCouponEffects(talonEffects);
+
+            // Step 5: Build coupon actions
+            const talonOneUpdateActions = this.buildCouponActions(ctCart, processedCouponEffects);
+
+            // Step 6: Update acceptedCoupons and rejectedCoupons
+            couponsEffects.acceptedCoupons = processedCouponEffects.applyCoupons;
+            couponsEffects.rejectedCoupons = processedCouponEffects.rejectedCoupons;
+
+            return { couponsEffects, talonOneUpdateActions };
+        } catch (error) {
+            logger.error("cartService.checkout.talonOneCouponAdapter.fetchCouponEffectsAndUpdateActionsById.error: ", error);
+            throw {
+                statusCode: HTTP_STATUSES.BAD_REQUEST,
+                errorCode: "CART_FETCH_EFFECTS_COUPONS_CT_FAILED",
+                statusMessage: "An unexpected error occurred while processing the coupon effects."
+            };
+        }
+    }
+
+    private prepareCouponInformation(couponCode: string, props: any): any {
+        return {
+            marketingName: {
+                en: props.payload.marketing_name_en,
+                th: props.payload.marketing_name_th,
+            },
+            couponName: props.payload.name_en,
+            couponCode: couponCode,
+            discountCode: props.payload.discount_code,
+            otherPaymentCode: props.payload.other_payment_code,
+            discountPrice: Number(props.payload.discount_price) || 0,
+            discountPercentage: Number(props.payload.discount_percentage) || 0,
+        };
     }
 }

@@ -1,10 +1,12 @@
 import _ from 'lodash';
 import { logger } from '../utils/logger.utils';
 import CommercetoolsMeOrderClient from '../adapters/me/ct-me-order-client';
+import { createStandardizedError } from '../utils/error.utils';
 import { talonOneEffectConverter } from '../adapters/talon-one-effect-converter';
 import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
 import { BlacklistService } from './blacklist.service';
+import { CouponService } from './coupon.service';
 import { retrieveFirstAndLastDigits, retrievePhoneNumber } from './omise.service'
 import {
   getCustomObject,
@@ -15,7 +17,7 @@ import { IPaymentInfo } from '../interfaces/order-additional.interface';
 import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
 import { PAYMENT_STATES } from '../constants/payment.constant';
 import { commercetoolsOrderClient } from '../adapters/ct-order-client';
-
+import { HTTP_STATUSES } from '../constants/http.constant';
 
 interface ShippingAddress {
   firstName: string;
@@ -63,11 +65,13 @@ const retrySchema = Joi.object({
 export class PaymentService {
   private talonOneCouponAdapter: TalonOneCouponAdapter;
   private blacklistService: BlacklistService;
+  private couponService: CouponService;
   private talonOneEffectConverter: typeof talonOneEffectConverter;
   constructor() {
     this.talonOneCouponAdapter = new TalonOneCouponAdapter();
     this.talonOneEffectConverter = talonOneEffectConverter;
     this.blacklistService = new BlacklistService();
+    this.couponService = new CouponService()
   }
 
   public wrapPaymentCustomObject = async (
@@ -444,6 +448,8 @@ export class PaymentService {
 
       logger.info('Campaign validation passed');
     } catch (error: any) {
+      console.log('error',error);
+      
       logger.error('Campaign validation fail : '+error);
       throw {
         statusCode: 400,
@@ -577,20 +583,23 @@ export class PaymentService {
     ) {
       logger.info(`Start retry payment process: ${id}`);
 
-      // TODO: STEP #1 - Update custom object payment omise
+      //STEP #1 - Update custom object payment omise
       const result = await this.updateCustomObject(id, ctOrder, payment);
-      // TODO: STEP #1.1 - Update custom object order additional
+      //STEP #1.1 - Update custom object order additional
       await this.updateOrderAdditional(id, ctOrder);
 
-      // TODO: STEP #2 - Validate Blacklist
+      //STEP #2 - Validate Blacklist
       if (validateList.includes('BLACKLIST')) {
         await this.validateBlacklist(ctOrder);
       }
 
-      // TODO: STEP #3 - Validate Campaign & Promotion Set
-      if (validateList.includes('CAMPAIGN')) {
-        await this.validateCampaign(ctOrder);
-      }
+      // //STEP #3 - Validate Campaign & Promotion Set
+      // if (validateList.includes('CAMPAIGN')) {
+      //   await this.validateCampaign(ctOrder);
+      // }
+
+      //STEP #4 - Validate Coupon
+      await this.handleAutoRemoveCoupons(ctOrder);
       
       logger.info(`End retry payment process: ${id}`);
       if (result.statusCode == 200) {
@@ -604,6 +613,7 @@ export class PaymentService {
     }
 
     }catch (e) {
+      console.log('error',e);
       logger.error(e)
       throw e
     }
@@ -624,5 +634,22 @@ export class PaymentService {
 
       return paymentInfoRetry;
   }
+
+  private async handleAutoRemoveCoupons(ctCart: any): Promise<void> {
+    const { updatedCart, permanentlyInvalidRejectedCoupons } =
+        await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
+    ctCart = updatedCart;
+    if (permanentlyInvalidRejectedCoupons.length > 0) {
+        throw createStandardizedError(
+            {
+                statusCode: HTTP_STATUSES.BAD_REQUEST,
+                statusMessage: 'Some coupons were rejected during processing.',
+                data: permanentlyInvalidRejectedCoupons,
+            },
+            'handleAutoRemoveCoupons'
+        );
+    }
+    logger.info(`Coupon validation passed`);
+}
 
 }
