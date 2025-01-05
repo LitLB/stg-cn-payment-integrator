@@ -18,6 +18,8 @@ import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
 import { PAYMENT_STATES } from '../constants/payment.constant';
 import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 import { HTTP_STATUSES } from '../constants/http.constant';
+import CommercetoolsMeCartClient from '../adapters/me/ct-me-cart-client';
+import { Order } from '@commercetools/platform-sdk';
 
 interface ShippingAddress {
   firstName: string;
@@ -80,23 +82,23 @@ export class PaymentService {
     payment: any,
     exitingPayments: any
   ) => {
-    
+
     const additionPaymentData = {
       firstDigits: '',
       lastDigits: '',
       phoneNumber: ''
     }
 
-		if (['ccw', 'installment'].includes(payment.key)) {
-			const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(payment.token)
-			additionPaymentData.firstDigits = firstDigits
-			additionPaymentData.lastDigits = lastDigits
-		}
+    if (['ccw', 'installment'].includes(payment.key)) {
+      const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(payment.token)
+      additionPaymentData.firstDigits = firstDigits
+      additionPaymentData.lastDigits = lastDigits
+    }
 
-		if (['truemoney'].includes(payment.key)) {
-			const phoneNumber = await retrievePhoneNumber(payment.source)
-			additionPaymentData.phoneNumber = phoneNumber
-		}
+    if (['truemoney'].includes(payment.key)) {
+      const phoneNumber = await retrievePhoneNumber(payment.source)
+      additionPaymentData.phoneNumber = phoneNumber
+    }
 
     return {
       container,
@@ -334,7 +336,7 @@ export class PaymentService {
       };
     }
     const orderDetails = await commercetoolsOrderClient.getOrderById(id);
-    
+
     if (!orderDetails) {
       throw {
         statusCode: 404,
@@ -347,7 +349,7 @@ export class PaymentService {
 
   private async validateBlacklist(ctOrder: CnCartOrderBody) {
     try {
-      const  validateFields = (
+      const validateFields = (
         fields: string[],
         data: Record<string, any>
       ): string[] => fields.filter((field) => !data?.[field]);
@@ -356,7 +358,7 @@ export class PaymentService {
         ['journey', 'email', 'deliveryContactNumber', 'deliveryContactName'],
         ctOrder,
       );
-  
+
       if (missingFields.length > 0) {
         return {
           status: false,
@@ -364,13 +366,13 @@ export class PaymentService {
           statusMessage: `${missingFields.join(', ')} is require`,
         };
       }
-  
+
       if (ctOrder.shippingAddress) {
         const missingShippingFields = validateFields(
-          ['firstName','lastName','phnoe', 'email', 'city', 'postcode', 'subDistrict', 'district'],
+          ['firstName', 'lastName', 'phnoe', 'email', 'city', 'postcode', 'subDistrict', 'district'],
           ctOrder.shippingAddress
         );
-  
+
         if (missingShippingFields.length > 0) {
           return {
             status: false,
@@ -381,13 +383,13 @@ export class PaymentService {
           };
         }
       }
-  
+
       if (ctOrder.paymentCreditCardNumber) {
         const missingPaymentCreditCardNumberFields = validateFields(
           ['firstDigits', 'lastDigits'],
           ctOrder.paymentCreditCardNumber
         );
-  
+
         if (missingPaymentCreditCardNumberFields.length > 0) {
           return {
             status: false,
@@ -448,9 +450,9 @@ export class PaymentService {
 
       logger.info('Campaign validation passed');
     } catch (error: any) {
-      console.log('error',error);
-      
-      logger.error('Campaign validation fail : '+error);
+      console.log('error', error);
+
+      logger.error('Campaign validation fail : ' + error);
       throw {
         statusCode: 400,
         statusMessage:
@@ -469,7 +471,7 @@ export class PaymentService {
       const { error } = retrySchema.validate(payment, { abortEarly: false });
 
       if (error) {
-        logger.error('Update CustomObject fail : '+error.details.map((err) => err.message));
+        logger.error('Update CustomObject fail : ' + error.details.map((err) => err.message));
         return {
           statusCode: 400,
           statusMessage: error.details.map((err) => err.message),
@@ -554,6 +556,27 @@ export class PaymentService {
     }
   }
 
+  public testCoupon = async (
+    accessToken: any,
+    id: string,
+    body: any,
+  ): Promise<any> => {
+    const commercetoolsMeCartClient = new CommercetoolsMeCartClient(accessToken);
+
+    const ctOrder: Order = await this.getCtOrderById(accessToken, id);
+    const ctCartId = ctOrder.cart.id;
+    console.log('ctOrder.id', ctOrder.id);
+    console.log('ctCartId', ctCartId);
+    const ctCart = await commercetoolsMeCartClient.getCartById(ctCartId);
+    // console.log('ctCart', ctCart);
+
+    await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
+
+    //   await this.handleAutoRemoveCoupons(ctOrder);
+
+    return true;
+  };
+
   public retryPayment = async (
     accessToken: any,
     payload: any,
@@ -561,95 +584,95 @@ export class PaymentService {
     partailValidateList: any[] = []
   ): Promise<any> => {
     const defaultValidateList = ['BLACKLIST', 'CAMPAIGN'];
-      
+
     try {
 
 
-    let validateList = defaultValidateList;
-    if (partailValidateList.length) {
-      validateList = partailValidateList;
-    }
-
-    const orderId = id;
-    const { payment } = payload;
-    const ctOrder = await this.getCtOrderById(accessToken, orderId);
-    logger.info(
-      `Retry payment order ${id}: ${JSON.stringify({ ctOrder, payment })}`
-    );
-    if (
-      ctOrder?.orderState == 'Open' &&
-      ['Failed','Pending'].includes(ctOrder?.paymentState) &&
-      payment
-    ) {
-      logger.info(`Start retry payment process: ${id}`);
-
-      //STEP #1 - Update custom object payment omise
-      const result = await this.updateCustomObject(id, ctOrder, payment);
-      //STEP #1.1 - Update custom object order additional
-      await this.updateOrderAdditional(id, ctOrder);
-
-      //STEP #2 - Validate Blacklist
-      if (validateList.includes('BLACKLIST')) {
-        await this.validateBlacklist(ctOrder);
+      let validateList = defaultValidateList;
+      if (partailValidateList.length) {
+        validateList = partailValidateList;
       }
 
-      // //STEP #3 - Validate Campaign & Promotion Set
-      // if (validateList.includes('CAMPAIGN')) {
-      //   await this.validateCampaign(ctOrder);
-      // }
+      const orderId = id;
+      const { payment } = payload;
+      const ctOrder = await this.getCtOrderById(accessToken, orderId);
+      logger.info(
+        `Retry payment order ${id}: ${JSON.stringify({ ctOrder, payment })}`
+      );
+      if (
+        ctOrder?.orderState == 'Open' &&
+        ['Failed', 'Pending'].includes(ctOrder?.paymentState) &&
+        payment
+      ) {
+        logger.info(`Start retry payment process: ${id}`);
 
-      //STEP #4 - Validate Coupon
-      await this.handleAutoRemoveCoupons(ctOrder);
-      
-      logger.info(`End retry payment process: ${id}`);
-      if (result.statusCode == 200) {
-        return ctOrder;
+        //STEP #1 - Update custom object payment omise
+        const result = await this.updateCustomObject(id, ctOrder, payment);
+        //STEP #1.1 - Update custom object order additional
+        await this.updateOrderAdditional(id, ctOrder);
+
+        //STEP #2 - Validate Blacklist
+        if (validateList.includes('BLACKLIST')) {
+          await this.validateBlacklist(ctOrder);
+        }
+
+        // //STEP #3 - Validate Campaign & Promotion Set
+        // if (validateList.includes('CAMPAIGN')) {
+        //   await this.validateCampaign(ctOrder);
+        // }
+
+        //STEP #4 - Validate Coupon
+        await this.handleAutoRemoveCoupons(ctOrder);
+
+        logger.info(`End retry payment process: ${id}`);
+        if (result.statusCode == 200) {
+          return ctOrder;
+        } else {
+          return null;
+        }
       } else {
+        logger.error('Status not match');
         return null;
       }
-    } else {
-      logger.error('Status not match');
-      return null;
-    }
 
-    }catch (e) {
-      console.log('error',e);
+    } catch (e) {
+      console.log('error', e);
       logger.error(e)
       throw e
     }
 
-    
+
   };
 
   public buildPaymentInfoRetry = () => {
-      const paymentInfoRetry: IPaymentInfo = {
-        tmhAccountNumber: '',
-        bankAccount: '',
-        bankAccountName: '',
-        creditCardNumber: '',
-        created: new Date().toISOString(),
-        paymentState: PAYMENT_STATES.PENDING,
-        chargeId: ''
-      }
+    const paymentInfoRetry: IPaymentInfo = {
+      tmhAccountNumber: '',
+      bankAccount: '',
+      bankAccountName: '',
+      creditCardNumber: '',
+      created: new Date().toISOString(),
+      paymentState: PAYMENT_STATES.PENDING,
+      chargeId: ''
+    }
 
-      return paymentInfoRetry;
+    return paymentInfoRetry;
   }
 
   private async handleAutoRemoveCoupons(ctCart: any): Promise<void> {
     const { updatedCart, permanentlyInvalidRejectedCoupons } =
-        await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
+      await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
     ctCart = updatedCart;
     if (permanentlyInvalidRejectedCoupons.length > 0) {
-        throw createStandardizedError(
-            {
-                statusCode: HTTP_STATUSES.BAD_REQUEST,
-                statusMessage: 'Some coupons were rejected during processing.',
-                data: permanentlyInvalidRejectedCoupons,
-            },
-            'handleAutoRemoveCoupons'
-        );
+      throw createStandardizedError(
+        {
+          statusCode: HTTP_STATUSES.BAD_REQUEST,
+          statusMessage: 'Some coupons were rejected during processing.',
+          data: permanentlyInvalidRejectedCoupons,
+        },
+        'handleAutoRemoveCoupons'
+      );
     }
     logger.info(`Coupon validation passed`);
-}
+  }
 
 }

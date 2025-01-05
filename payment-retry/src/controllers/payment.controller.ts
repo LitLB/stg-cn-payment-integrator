@@ -10,6 +10,36 @@ export class PaymentController {
         this.paymentService = new PaymentService();
     }
 
+    public testCoupon = async (req: Request, res: Response): Promise<Response> => {
+        try {
+
+            const accessToken = (req as any).accessToken as string;
+            const { id } = req.params;
+            const body = req.body
+
+            console.log('accessToken', accessToken);
+            console.log('id', id);
+            console.log('body', body);
+
+            const response = await this.paymentService.testCoupon(accessToken, id, body);
+
+            return res.status(200).json(response);
+        } catch (error: any) {
+            let statusCode,statusMessage
+            if (error?.body) {
+                statusCode = error.body.statusCode || 500;
+                statusMessage = error.body.message || EXCEPTION_MESSAGES.SERVER_ERROR;
+            } else {
+                statusCode = error.statusCode || 500;
+                statusMessage = error.statusMessage || EXCEPTION_MESSAGES.SERVER_ERROR;
+            }
+            return res.status(statusCode).json({
+                statusCode,
+                statusMessage
+            });
+        }
+    }
+
     public retry = async (req: Request, res: Response): Promise<Response> => {
         try {
             // TODO: STEP #1 - Validate Request Body
