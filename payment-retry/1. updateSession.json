@@ -1,0 +1,415 @@
+{
+  "effects": [
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "acceptCoupon",
+      "props": { "value": "STG_NINEW_01" },
+      "triggeredByCoupon": 910486
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "acceptCoupon",
+      "props": { "value": "STG_NINEW_02" },
+      "triggeredByCoupon": 910487
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "acceptCoupon",
+      "props": { "value": "STG_NINEW_03" },
+      "triggeredByCoupon": 910488
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "setDiscount",
+      "props": { "name": "Cart Discount", "value": 100 },
+      "triggeredByCoupon": 910486
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "customEffect",
+      "props": {
+        "effectId": 48,
+        "name": "coupon_custom_effect",
+        "payload": {
+          "status": "true",
+          "discount_price": "100",
+          "discount_percentage": "0",
+          "discount_code": "STG_NINEW_01",
+          "other_payment_code": "STG_NINEW_01",
+          "name_th": "STG_NINEW_01",
+          "name_en": "STG_NINEW_01",
+          "marketing_name_th": "STG_NINEW_01",
+          "marketing_name_en": "STG_NINEW_01",
+          "coupon_short_detail_th": "STG_NINEW_01",
+          "coupon_short_detail_en": "STG_NINEW_01",
+          "term_condition_th": "STG_NINEW_01",
+          "term_condition_en": "STG_NINEW_01"
+        }
+      },
+      "triggeredByCoupon": 910486
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "setDiscount",
+      "props": { "name": "Cart Discount", "value": 100 },
+      "triggeredByCoupon": 910487
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "customEffect",
+      "props": {
+        "effectId": 48,
+        "name": "coupon_custom_effect",
+        "payload": {
+          "status": "true",
+          "discount_price": "100",
+          "discount_percentage": "0",
+          "discount_code": "STG_NINEW_02",
+          "other_payment_code": "STG_NINEW_02",
+          "name_th": "STG_NINEW_02",
+          "name_en": "STG_NINEW_02",
+          "marketing_name_th": "STG_NINEW_02",
+          "marketing_name_en": "STG_NINEW_02",
+          "coupon_short_detail_th": "STG_NINEW_02",
+          "coupon_short_detail_en": "STG_NINEW_02",
+          "term_condition_th": "STG_NINEW_02",
+          "term_condition_en": "STG_NINEW_02"
+        }
+      },
+      "triggeredByCoupon": 910487
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "setDiscount",
+      "props": { "name": "Cart Discount", "value": 100 },
+      "triggeredByCoupon": 910488
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "customEffect",
+      "props": {
+        "effectId": 48,
+        "name": "coupon_custom_effect",
+        "payload": {
+          "status": "true",
+          "discount_price": "100",
+          "discount_percentage": "0",
+          "discount_code": "STG_NINEW_03",
+          "other_payment_code": "STG_NINEW_03",
+          "name_th": "STG_NINEW_03",
+          "name_en": "STG_NINEW_03",
+          "marketing_name_th": "STG_NINEW_03",
+          "marketing_name_en": "STG_NINEW_03",
+          "coupon_short_detail_th": "STG_NINEW_03",
+          "coupon_short_detail_en": "STG_NINEW_03",
+          "term_condition_th": "STG_NINEW_03",
+          "term_condition_en": "STG_NINEW_03"
+        }
+      },
+      "triggeredByCoupon": 910488
+    },
+    {
+      "campaignId": 457,
+      "rulesetId": 8882,
+      "ruleIndex": 0,
+      "ruleName": "Cart Discount by Percentage & Flat Rate",
+      "effectType": "rejectCoupon",
+      "props": {
+        "value": "STG_NINEW_04",
+        "rejectionReason": "CouponRejectedByCondition",
+        "conditionIndex": 1
+      },
+      "triggeredByCoupon": 910489
+    }
+  ],
+  "createdCoupons": [],
+  "createdReferrals": [],
+  "customerSession": {
+    "id": 4302,
+    "created": "2025-01-05T10:06:30.640Z",
+    "integrationId": "3f1af6c8-5ec6-42a8-83b0-1dd850dc15de",
+    "applicationId": 5,
+    "profileId": "3f1af6c8-5ec6-42a8-83b0-1dd850dc15de",
+    "state": "open",
+    "cartItems": [
+      {
+        "sku": "iphone-21-pro-max-black",
+        "quantity": 1,
+        "returnedQuantity": 0,
+        "remainingQuantity": 1,
+        "price": 55555,
+        "product": { "name": "ไอโฟน 21 โปรแม็กซ์ (นิว)" },
+        "position": 0,
+        "attributes": {
+          "capacity": "1TB",
+          "commerc  cetools_product_id": "bb223b57-bf6b-454f-a1de-e0b6c4ebfe7b",
+          "product_group": 1,
+          "product_type": "main_product"
+        }
+      }
+    ],
+    "attributes": { "cart_journeys": ["device_only"] },
+    "firstSession": true,
+    "total": 55555,
+    "cartItemTotal": 55555,
+    "additionalCostTotal": 0,
+    "updated": "2025-01-05T10:07:38.338Z",
+    "couponCodes": [
+      "STG_NINEW_01",
+      "STG_NINEW_02",
+      "STG_NINEW_03",
+      "STG_NINEW_04"
+    ],
+    "referralCode": ""
+  },
+  "customerProfile": {
+    "id": 704,
+    "created": "2025-01-05T10:06:41.759Z",
+    "integrationId": "3f1af6c8-5ec6-42a8-83b0-1dd850dc15de",
+    "attributes": {},
+    "accountId": 1,
+    "closedSessions": 0,
+    "totalSales": 0,
+    "lastActivity": "2025-01-05T10:07:38.335Z",
+    "loyaltyMemberships": null,
+    "sandbox": true
+  },
+  "coupons": [
+    {
+      "id": 910486,
+      "created": "2024-12-25T09:19:39.904Z",
+      "campaignId": 457,
+      "value": "STG_NINEW_01",
+      "usageLimit": 0,
+      "usageCounter": 0,
+      "profileRedemptionCount": 0,
+      "limits": [
+        {
+          "action": "redeemCoupon",
+          "limit": 1,
+          "entities": ["Profile", "Coupon"]
+        }
+      ],
+      "attributes": {
+        "allow_stacking": false,
+        "coupon_image": "STG_NINEW_01",
+        "coupon_link": "STG_NINEW_01",
+        "coupon_name_en": "STG_NINEW_01",
+        "coupon_name_th": "STG_NINEW_01",
+        "coupon_short_detail_en": "STG_NINEW_01",
+        "coupon_short_detail_th": "STG_NINEW_01",
+        "coupon_status": true,
+        "discount_code": "STG_NINEW_01",
+        "discount_percent": 0,
+        "discount_price": 100,
+        "marketing_name_en": "STG_NINEW_01",
+        "marketing_name_th": "STG_NINEW_01",
+        "other_payment_code": "STG_NINEW_01",
+        "term_condition_en": "STG_NINEW_01",
+        "term_condition_th": "STG_NINEW_01"
+      },
+      "reservation": true,
+      "batchId": "nhhgnfgw",
+      "isReservationMandatory": false,
+      "implicitlyReserved": false
+    },
+    {
+      "id": 910487,
+      "created": "2024-12-25T10:04:58.710Z",
+      "campaignId": 457,
+      "value": "STG_NINEW_02",
+      "usageLimit": 0,
+      "usageCounter": 0,
+      "profileRedemptionCount": 0,
+      "limits": [
+        {
+          "action": "redeemCoupon",
+          "limit": 1,
+          "entities": ["Profile", "Coupon"]
+        }
+      ],
+      "attributes": {
+        "allow_stacking": false,
+        "coupon_image": "STG_NINEW_02",
+        "coupon_link": "STG_NINEW_02",
+        "coupon_name_en": "STG_NINEW_02",
+        "coupon_name_th": "STG_NINEW_02",
+        "coupon_short_detail_en": "STG_NINEW_02",
+        "coupon_short_detail_th": "STG_NINEW_02",
+        "coupon_status": true,
+        "discount_code": "STG_NINEW_02",
+        "discount_percent": 0,
+        "discount_price": 100,
+        "marketing_name_en": "STG_NINEW_02",
+        "marketing_name_th": "STG_NINEW_02",
+        "other_payment_code": "STG_NINEW_02",
+        "term_condition_en": "STG_NINEW_02",
+        "term_condition_th": "STG_NINEW_02"
+      },
+      "reservation": true,
+      "batchId": "wnbhtrdo",
+      "isReservationMandatory": false,
+      "implicitlyReserved": false
+    },
+    {
+      "id": 910488,
+      "created": "2024-12-25T10:06:51.289Z",
+      "campaignId": 457,
+      "value": "STG_NINEW_03",
+      "usageLimit": 0,
+      "usageCounter": 0,
+      "profileRedemptionCount": 0,
+      "limits": [
+        {
+          "action": "redeemCoupon",
+          "limit": 1,
+          "entities": ["Profile", "Coupon"]
+        }
+      ],
+      "attributes": {
+        "allow_stacking": false,
+        "coupon_image": "STG_NINEW_03",
+        "coupon_link": "STG_NINEW_03",
+        "coupon_name_en": "STG_NINEW_03",
+        "coupon_name_th": "STG_NINEW_03",
+        "coupon_short_detail_en": "STG_NINEW_03",
+        "coupon_short_detail_th": "STG_NINEW_03",
+        "coupon_status": true,
+        "discount_code": "STG_NINEW_03",
+        "discount_percent": 0,
+        "discount_price": 100,
+        "marketing_name_en": "STG_NINEW_03",
+        "marketing_name_th": "STG_NINEW_03",
+        "other_payment_code": "STG_NINEW_03",
+        "term_condition_en": "STG_NINEW_03",
+        "term_condition_th": "STG_NINEW_03"
+      },
+      "reservation": true,
+      "batchId": "zipjvkqc",
+      "isReservationMandatory": false,
+      "implicitlyReserved": false
+    },
+    {
+      "id": 910489,
+      "created": "2024-12-25T10:07:34.531Z",
+      "campaignId": 457,
+      "value": "STG_NINEW_04",
+      "usageLimit": 0,
+      "usageCounter": 0,
+      "profileRedemptionCount": 0,
+      "startDate": "2024-12-01T11:21:00.000Z",
+      "expiryDate": "2025-01-31T04:28:00.000Z",
+      "limits": [
+        {
+          "action": "redeemCoupon",
+          "limit": 1,
+          "entities": ["Profile", "Coupon"]
+        }
+      ],
+      "attributes": {
+        "allow_stacking": false,
+        "coupon_image": "STG_NINEW_04",
+        "coupon_link": "STG_NINEW_04",
+        "coupon_name_en": "STG_NINEW_04",
+        "coupon_name_th": "STG_NINEW_04",
+        "coupon_short_detail_en": "STG_NINEW_04",
+        "coupon_short_detail_th": "STG_NINEW_04",
+        "coupon_status": false,
+        "discount_code": "STG_NINEW_04",
+        "discount_percent": 0,
+        "discount_price": 100,
+        "marketing_name_en": "STG_NINEW_04",
+        "marketing_name_th": "STG_NINEW_04",
+        "other_payment_code": "STG_NINEW_04",
+        "term_condition_en": "STG_NINEW_04",
+        "term_condition_th": "STG_NINEW_04"
+      },
+      "reservation": true,
+      "batchId": "qgkhcgwe",
+      "isReservationMandatory": false,
+      "implicitlyReserved": true
+    }
+  ],
+  "triggeredCampaigns": [
+    {
+      "id": 457,
+      "created": "2024-11-22T02:36:19.335Z",
+      "applicationId": 5,
+      "userId": 65,
+      "name": "Test Coupon",
+      "description": "",
+      "state": "enabled",
+      "tags": [],
+      "features": ["coupons"],
+      "limits": [],
+      "type": "advanced",
+      "budgets": null,
+      "frontendState": "running",
+      "attributes": {},
+      "activeRulesetId": 8882,
+      "couponSettings": {
+        "validCharacters": [
+          "3",
+          "4",
+          "5",
+          "7",
+          "8",
+          "9",
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "H",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "P",
+          "Q",
+          "R",
+          "T",
+          "U",
+          "V",
+          "W",
+          "X",
+          "Y"
+        ],
+        "couponPattern": "####-####"
+      },
+      "campaignGroups": [],
+      "linkedStoreIds": [],
+      "updated": "2024-12-11T09:12:39.602Z",
+      "updatedBy": "piyapat"
+    }
+  ]
+}

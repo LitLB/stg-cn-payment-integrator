@@ -570,11 +570,7 @@ export class PaymentService {
     const ctCart = await commercetoolsMeCartClient.getCartById(ctCartId);
     // console.log('ctCart', ctCart);
 
-    await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
-
-    //   await this.handleAutoRemoveCoupons(ctOrder);
-
-    return true;
+    return await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
   };
 
   public retryPayment = async (

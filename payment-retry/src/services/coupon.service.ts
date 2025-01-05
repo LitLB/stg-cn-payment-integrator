@@ -28,8 +28,8 @@ export class CouponService {
             if (currentCouponCodes.length === 0) {
                 // No coupons to re-check
                 return {
+                    permanentlyInvalidRejectedCoupons: [],
                     updatedCart: ctCart,
-                    permanentlyInvalidRejectedCoupons: []
                 };
             }
 
@@ -43,6 +43,7 @@ export class CouponService {
                 ctCart.id,
                 customerSessionPayload
             );
+            console.log('JSON.stringify(updatedSession)', JSON.stringify(updatedSession));
 
             // 3) Process any effects
             const processedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(
@@ -58,8 +59,8 @@ export class CouponService {
             );
             if (permanentlyInvalid.length === 0) {
                 return {
+                    permanentlyInvalidRejectedCoupons: [],
                     updatedCart: ctCart,
-                    permanentlyInvalidRejectedCoupons: []
                 };
             }
 

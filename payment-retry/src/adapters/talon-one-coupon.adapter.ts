@@ -265,9 +265,7 @@ export class TalonOneCouponAdapter {
             const { effects: talonEffects } = await talonOneIntegrationAdapter.getCustomerSession(id);
             console.log('talonEffects',talonEffects);
             
-
             const { applyCoupons: acceptedCoupons, rejectedCoupons } = this.processCouponEffects(talonEffects);
-            console.log('acceptedCoupons, rejectedCoupons',acceptedCoupons, rejectedCoupons);
 
             return { coupons: { acceptedCoupons, rejectedCoupons } };
         } catch (error: any) {
