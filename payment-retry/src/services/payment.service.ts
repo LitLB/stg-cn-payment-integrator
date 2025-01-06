@@ -165,114 +165,105 @@ export class PaymentService {
     return true;
   }
 
-  private validateSecondaryProduct(
-    selectedLineItems: any[],
-    selectedlineItemWithCampaignBenefits: any[]
-  ) {
-    const mainProductLineItems = selectedLineItems.filter(
-      (selectedLineItem: any) =>
-        selectedLineItem?.custom?.fields?.productType === 'main_product'
-    );
+  private validateSecondaryProduct(selectedLineItems: any[], selectedlineItemWithCampaignBenefits: any[]) {
+    const mainProductLineItems = selectedLineItems.filter((selectedLineItem: any) => selectedLineItem?.custom?.fields?.productType === 'main_product')
 
-    const addOnLineItems = selectedLineItems.filter(
-      (selectedLineItem: any) =>
-        selectedLineItem?.custom?.fields?.productType === 'add_on'
-    );
+    let validateObject = mainProductLineItems.reduce((acc: any, mainProductLineItem: any) => {
+        const sku = mainProductLineItem.variant.sku
+        const productType = mainProductLineItem?.custom?.fields?.productType
+        const productGroup = mainProductLineItem?.custom?.fields?.productGroup
 
-    let validateObject = mainProductLineItems.reduce(
-      (acc: any, mainProductLineItem: any) => {
-        const sku = mainProductLineItem.variant.sku;
-        const productType = mainProductLineItem?.custom?.fields?.productType;
-        const productGroup = mainProductLineItem?.custom?.fields?.productGroup;
+        const selectedlineItemWithCampaignBenefit = selectedlineItemWithCampaignBenefits.find((item: any) => {
+            return item.variant.sku === sku &&
+                item.custom.fields.productType === productType &&
+                item.custom.fields.productGroup === productGroup
+        })
 
-        const selectedlineItemWithCampaignBenefit =
-          selectedlineItemWithCampaignBenefits.find((item: any) => {
-            return (
-              item.variant.sku === sku &&
-              item.custom.fields.productType === productType &&
-              item.custom.fields.productGroup === productGroup
-            );
-          });
+        const { availableBenefits } = selectedlineItemWithCampaignBenefit
+        const groupMap = availableBenefits?.reduce(((acc: any, availableBenefit: any) => {
+            const { promotionSetCode, maxReceive, group, benefitType, maxItem } = availableBenefit
 
-        const { availableBenefits } = selectedlineItemWithCampaignBenefit;
-        const groupMap = availableBenefits?.reduce(
-          (acc: any, availableBenefit: any) => {
-            const { promotionSetCode, maxReceive, group, maxItem } =
-              availableBenefit;
             if (!acc?.[promotionSetCode]) {
-              acc[promotionSetCode] = {
-                remainingMaxReceive: maxReceive,
-                remainingMaxItem: {},
-              };
+                acc[promotionSetCode] = {
+                    remainingMaxReceive: maxReceive,
+                    remainingMaxItem: {}
+                }
             }
 
             acc[promotionSetCode].remainingMaxItem = {
-              ...acc[promotionSetCode].remainingMaxItem,
-              [group]: maxItem,
-            };
+                ...acc[promotionSetCode].remainingMaxItem,
+                [benefitType]: {
+                    ...acc[promotionSetCode].remainingMaxItem[benefitType],
+                    [group]: maxItem
+                }
+            }
 
-            return acc;
-          },
-          {}
-        );
+            return acc
+        }), {})
 
-        //! {
-        //!     1: {
-        //!         xx1234: {
-        //!             remainingMaxReceive: 5,
-        //!             remainingMaxItem: {
-        //!                 addon1: 2,
-        //!                 addon2: 2
-        //!             }
-        //!         }
-        //!     }
-        //! }
-        acc[productGroup] = groupMap;
+        acc[productGroup] = groupMap
 
+        return acc
+    }, {});
+
+
+    const freeGiftLineItems = selectedLineItems.filter((selectedLineItem: any) => selectedLineItem?.custom?.fields?.productType === 'free_gift')
+
+    const addOnLineItems = selectedLineItems.filter((selectedLineItem: any) => selectedLineItem?.custom?.fields?.productType === 'add_on')
+
+    const secondaryLineItems = [...freeGiftLineItems, ...addOnLineItems]
+
+    validateObject = secondaryLineItems.reduce((acc: any, addOnLineItem: any) => {
+        const quantity = addOnLineItem.quantity;
+        const productGroup = addOnLineItem?.custom?.fields?.productGroup;
+        const productType = addOnLineItem?.custom?.fields?.productType;
+        const addOnGroup = addOnLineItem?.custom?.fields?.addOnGroup;
+        const freeGiftGroup = addOnLineItem?.custom?.fields?.freeGiftGroup;
+        let privilege = addOnLineItem?.custom?.fields?.privilege;
+        privilege = privilege ? JSON.parse(privilege) : null;
+
+        const productTypeText = productType === 'add_on' ? 'add-on' : 'free gift';
+
+        const benefitGroup = productType === 'add_on' ? addOnGroup : freeGiftGroup;
+
+        if (!privilege) {
+            throw new Error(`Invalid ${productTypeText} product`);
+        }
+
+        const groupMap = acc[productGroup]
+
+        if (!groupMap) {
+            throw new Error(`Invalid ${productTypeText} product`);
+        }
+
+        const { promotionSetCode } = privilege
+        const limit = groupMap[promotionSetCode]
+
+        if (!limit) {
+            throw new Error(`Invalid ${productTypeText} product`);
+        }
+
+        const { remainingMaxReceive, remainingMaxItem } = limit
+
+        if (!remainingMaxItem[productType]) {
+            throw new Error(`Invalid ${productTypeText} product`);
+
+        }
+
+        acc[productGroup] = {
+            ...acc[productGroup],
+            [promotionSetCode]: {
+                remainingMaxReceive: remainingMaxReceive - quantity,
+                remainingMaxItem: {
+                    ...remainingMaxItem,
+                    [productType]: {
+                        ...remainingMaxItem[productType],
+                        [benefitGroup]: remainingMaxItem[productType][benefitGroup] - quantity,
+                    }
+                }
+            }
+        }
         return acc;
-      },
-      {}
-    );
-
-    validateObject = addOnLineItems.reduce((acc: any, addOnLineItem: any) => {
-      const quantity = addOnLineItem.quantity;
-      const productGroup = addOnLineItem?.custom?.fields?.productGroup;
-      const addOnGroup = addOnLineItem?.custom?.fields?.addOnGroup;
-      let privilege = addOnLineItem?.custom?.fields?.privilege;
-      privilege = privilege ? JSON.parse(privilege) : null;
-
-      if (!privilege) {
-        throw new Error('Invalid add-on product');
-      }
-
-      const groupMap = acc[productGroup];
-
-      if (!groupMap) {
-        throw new Error('Invalid add-on product');
-      }
-
-      const { promotionSetCode } = privilege;
-      const limit = groupMap[promotionSetCode];
-
-      if (!limit) {
-        throw new Error('Invalid add-on product');
-      }
-
-      const { remainingMaxReceive, remainingMaxItem } = limit;
-
-      if (!remainingMaxItem[addOnGroup]) {
-        throw new Error('Invalid add-on product');
-      }
-
-      acc[productGroup][promotionSetCode] = {
-        remainingMaxReceive: remainingMaxReceive - quantity,
-        remainingMaxItem: {
-          ...remainingMaxItem,
-          [addOnGroup]: remainingMaxItem[addOnGroup] - quantity,
-        },
-      };
-
-      return acc;
     }, validateObject);
 
     //! {
@@ -287,37 +278,37 @@ export class PaymentService {
     //!     }
     //! }
     // Loop through the product groups
-    Object.entries(validateObject as Record<string, any>).forEach(
-      ([productGroup, groupLimits]) => {
+    Object.entries(validateObject as Record<string, any>).forEach(([productGroup, groupLimits]) => {
         // Loop through the next level (e.g., xx1234)
-        Object.entries(groupLimits as Record<string, any>).forEach(
-          ([levelKey, limits]) => {
+        Object.entries(groupLimits as Record<string, any>).forEach(([levelKey, limits]) => {
             const { remainingMaxReceive, remainingMaxItem } = limits;
 
             // Check the remainingMaxReceive for this level
             if (remainingMaxReceive < 0) {
-              throw new Error(
-                `Total add-on reach limit for product group "${productGroup}"`
-              );
+                throw new Error(`Total add-on reach limit for product group "${productGroup}"`);
             }
 
             // Check remainingMaxItem for this level
-            Object.entries(remainingMaxItem as Record<string, any>).forEach(
-              ([addOnGroup, maxItem]) => {
-                if (maxItem < 0) {
-                  throw new Error(
-                    `Total add-on group "${addOnGroup}" reach limit for level "${levelKey}" in product group "${productGroup}"`
-                  );
-                }
-              }
-            );
-          }
-        );
-      }
-    );
+            Object.entries(remainingMaxItem as Record<string, any>).forEach(([benefitType, groupMaxItem]) => {
+
+                const productTypeText = benefitType === 'add_on' ? 'add-on' : 'free gift';
+
+                Object.entries(groupMaxItem as Record<string, number>).forEach(
+                    ([group, maxItem]) => {
+                        if (maxItem < 0) {
+                            throw new Error(
+                                `Total ${productTypeText} group "${group}" reach limit for product group "${productGroup}"`
+                            );
+                            return
+                        }
+                    }
+                )
+            });
+        });
+    });
 
     return true;
-  }
+}
 
   public getCtOrderById = async (
     accessToken: string,
