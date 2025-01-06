@@ -5,6 +5,6 @@ import { PaymentController } from '../controllers/payment.controller';
 const serviceRouter = Router();
 const paymentController = new PaymentController();
 
-serviceRouter.post('/:id/retry', authenticate, paymentController.retry)
+serviceRouter.post('/:id/retry', paymentController.retry)
 
 export default serviceRouter;
