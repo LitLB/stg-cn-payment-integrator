@@ -581,6 +581,7 @@ export class PaymentService {
     // console.log('ctCart', ctCart);
     // console.log('ctCart.lineItems', ctCart.lineItems);
 
+    // 1) Get Customer Session by CT Cart ID
     const customerSession = await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
     const processCouponEffectsV1 = this.talonOneCouponAdapter.processCouponEffects(customerSession.effects);
     console.log('processCouponEffectsV1.acceptedCoupons', processCouponEffectsV1.acceptedCoupons);
@@ -594,6 +595,7 @@ export class PaymentService {
     }
     console.log('couponCodes', couponCodes);
 
+    // 2) Update Cart Data with ***CouponCodes***
     const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
       profileId: ctCart.id,
       ctCartData: ctCart,
