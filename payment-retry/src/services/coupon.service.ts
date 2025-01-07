@@ -1,7 +1,8 @@
 // cart/src/services/coupon.service.ts
 
 import {
-    Cart} from '@commercetools/platform-sdk';
+    Cart
+} from '@commercetools/platform-sdk';
 import { createStandardizedError } from '../utils/error.utils';
 import { talonOneIntegrationAdapter } from '../adapters/talon-one.adapter';
 import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
@@ -21,7 +22,14 @@ export class CouponService {
                 ctCart.id,
                 ctCart.lineItems
             );
-            console.log('couponEffects', couponEffects);
+            console.log('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+            // console.log('couponEffects', couponEffects);
+            console.log('couponEffects.coupons.rejectedCoupons', couponEffects.coupons.rejectedCoupons);
+
+            if (couponEffects.coupons.rejectedCoupons.length > 0) {
+
+            }
+
             const currentCouponCodes: string[] =
                 couponEffects?.coupons?.acceptedCoupons?.map((c: any) => c.code) ?? [];
 
@@ -49,6 +57,7 @@ export class CouponService {
             const processedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(
                 updatedSession.effects
             );
+            console.log('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
             console.log('processedCouponEffects', processedCouponEffects);
             console.log('processedCouponEffects.rejectedCoupons', processedCouponEffects.rejectedCoupons);
             // processedCouponEffects.rejectedCoupons [ { code: 'STG_NINEW_04', reason: 'CouponRejectedByCondition' } ]

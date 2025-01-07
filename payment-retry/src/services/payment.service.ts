@@ -20,6 +20,7 @@ import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 import { HTTP_STATUSES } from '../constants/http.constant';
 import CommercetoolsMeCartClient from '../adapters/me/ct-me-cart-client';
 import { Order } from '@commercetools/platform-sdk';
+import { talonOneIntegrationAdapter } from '../adapters/talon-one.adapter';
 
 interface ShippingAddress {
   firstName: string;
@@ -564,13 +565,57 @@ export class PaymentService {
     const commercetoolsMeCartClient = new CommercetoolsMeCartClient(accessToken);
 
     const ctOrder: Order = await this.getCtOrderById(accessToken, id);
-    const ctCartId = ctOrder.cart.id;
+    const ctCartId = ctOrder.cart?.id;
+    if (!ctCartId) {
+      throw new Error('ctCartId invalid');
+    }
+
     console.log('ctOrder.id', ctOrder.id);
+    console.log('ctOrder.orderState', ctOrder.orderState);
+    console.log('JSON.stringify(ctOrder.customLineItems)', JSON.stringify(ctOrder.customLineItems));
     console.log('ctCartId', ctCartId);
     const ctCart = await commercetoolsMeCartClient.getCartById(ctCartId);
+    if (!ctCart) {
+      throw new Error('ctCart invalid');
+    }
     // console.log('ctCart', ctCart);
+    // console.log('ctCart.lineItems', ctCart.lineItems);
 
-    return await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
+    const customerSession = await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
+    const processCouponEffectsV1 = this.talonOneCouponAdapter.processCouponEffects(customerSession.effects);
+    console.log('processCouponEffectsV1.acceptedCoupons', processCouponEffectsV1.acceptedCoupons);
+    console.log('processCouponEffectsV1.rejectedCoupons', processCouponEffectsV1.rejectedCoupons);
+    const couponCodes = [];
+    for (const applyCoupon of processCouponEffectsV1.applyCoupons) {
+      couponCodes.push(applyCoupon.code);
+    }
+    for (const rejectedCoupon of processCouponEffectsV1.rejectedCoupons) {
+      couponCodes.push(rejectedCoupon.code);
+    }
+    console.log('couponCodes', couponCodes);
+
+    const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
+      profileId: ctCart.id,
+      ctCartData: ctCart,
+      couponCodes,
+    });
+    const updatedCustomerSession = await talonOneIntegrationAdapter.updateCustomerSession(
+      ctCart.id,
+      customerSessionPayload
+    );
+    const processCouponEffectsV2 = this.talonOneCouponAdapter.processCouponEffects(updatedCustomerSession.effects);
+    console.log('processCouponEffectsV2.acceptedCoupons', processCouponEffectsV2.acceptedCoupons);
+    console.log('processCouponEffectsV2.rejectedCoupons', processCouponEffectsV2.rejectedCoupons);
+    if (processCouponEffectsV2.rejectedCoupons.length > 0) {
+      throw {
+        statusCode: 400,
+        rejectedCoupons: processCouponEffectsV2.rejectedCoupons,
+      }
+    }
+
+    console.log('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee');
+
+    return ctCart;
   };
 
   public retryPayment = async (
