@@ -7,7 +7,10 @@ import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
 import { BlacklistService } from './blacklist.service';
 import { CouponService } from './coupon.service';
-import { retrieveFirstAndLastDigits, retrievePhoneNumber } from './omise.service'
+import {
+  retrieveFirstAndLastDigits,
+  retrievePhoneNumber,
+} from './omise.service';
 import {
   getCustomObject,
   createOrUpdateCustomObject,
@@ -49,7 +52,7 @@ interface CnCartOrderBody {
   googleID?: string;
   ipAddress?: string;
   shippingAddress?: ShippingAddress;
-  custom?: any
+  custom?: any;
 }
 
 const retrySchema = Joi.object({
@@ -74,7 +77,7 @@ export class PaymentService {
     this.talonOneCouponAdapter = new TalonOneCouponAdapter();
     this.talonOneEffectConverter = talonOneEffectConverter;
     this.blacklistService = new BlacklistService();
-    this.couponService = new CouponService()
+    this.couponService = new CouponService();
   }
 
   public wrapPaymentCustomObject = async (
@@ -83,22 +86,23 @@ export class PaymentService {
     payment: any,
     exitingPayments: any
   ) => {
-
     const additionPaymentData = {
       firstDigits: '',
       lastDigits: '',
-      phoneNumber: ''
-    }
+      phoneNumber: '',
+    };
 
     if (['ccw', 'installment'].includes(payment.key)) {
-      const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(payment.token)
-      additionPaymentData.firstDigits = firstDigits
-      additionPaymentData.lastDigits = lastDigits
+      const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(
+        payment.token
+      );
+      additionPaymentData.firstDigits = firstDigits;
+      additionPaymentData.lastDigits = lastDigits;
     }
 
     if (['truemoney'].includes(payment.key)) {
-      const phoneNumber = await retrievePhoneNumber(payment.source)
-      additionPaymentData.phoneNumber = phoneNumber
+      const phoneNumber = await retrievePhoneNumber(payment.source);
+      additionPaymentData.phoneNumber = phoneNumber;
     }
 
     return {
@@ -133,7 +137,7 @@ export class PaymentService {
     return {
       container,
       key,
-      value: exitingOrderAdditional
+      value: exitingOrderAdditional,
     };
   };
 
@@ -357,7 +361,7 @@ export class PaymentService {
 
       const missingFields = validateFields(
         ['journey', 'email', 'deliveryContactNumber', 'deliveryContactName'],
-        ctOrder,
+        ctOrder
       );
 
       if (missingFields.length > 0) {
@@ -370,7 +374,16 @@ export class PaymentService {
 
       if (ctOrder.shippingAddress) {
         const missingShippingFields = validateFields(
-          ['firstName', 'lastName', 'phnoe', 'email', 'city', 'postcode', 'subDistrict', 'district'],
+          [
+            'firstName',
+            'lastName',
+            'phnoe',
+            'email',
+            'city',
+            'postcode',
+            'subDistrict',
+            'district',
+          ],
           ctOrder.shippingAddress
         );
 
@@ -401,8 +414,13 @@ export class PaymentService {
           };
         }
       }
-      const { custom: orderCustomField, shippingAddress, paymentCreditCardNumber } = ctOrder;
-      const { firstName, lastName, phone, email } = shippingAddress as ShippingAddress
+      const {
+        custom: orderCustomField,
+        shippingAddress,
+        paymentCreditCardNumber,
+      } = ctOrder;
+      const { firstName, lastName, phone, email } =
+        shippingAddress as ShippingAddress;
       const journey = orderCustomField?.fields?.journey;
       const body: any = {
         journey /* Mandarory */,
@@ -472,7 +490,10 @@ export class PaymentService {
       const { error } = retrySchema.validate(payment, { abortEarly: false });
 
       if (error) {
-        logger.error('Update CustomObject fail : ' + error.details.map((err) => err.message));
+        logger.error(
+          'Update CustomObject fail : ' +
+            error.details.map((err) => err.message)
+        );
         return {
           statusCode: 400,
           statusMessage: error.details.map((err) => err.message),
@@ -486,7 +507,9 @@ export class PaymentService {
       logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
 
       if (!exitingPayments) {
-        logger.error('get CustomObject fail : Update payment custom object error');
+        logger.error(
+          'get CustomObject fail : Update payment custom object error'
+        );
         return {
           statusCode: 500,
           statusMessage: 'get custom object error',
@@ -501,7 +524,9 @@ export class PaymentService {
 
       const result = await createOrUpdateCustomObject(payload);
       if (!result) {
-        logger.error('Update CustomObject fail : Update payment custom object error');
+        logger.error(
+          'Update CustomObject fail : Update payment custom object error'
+        );
         return {
           statusCode: 500,
           statusMessage: 'Update payment custom object error',
@@ -527,7 +552,9 @@ export class PaymentService {
       const key: string = ctOrder.id;
       const customObject = await getCustomObject(ORDER_ADDITIONAL_INFO, key);
       const exitingOrderAdditional = customObject?.value;
-      logger.info(`Get Existing OrderAdditional: ${JSON.stringify(exitingOrderAdditional)}`);
+      logger.info(
+        `Get Existing OrderAdditional: ${JSON.stringify(exitingOrderAdditional)}`
+      );
 
       const payload = await this.buildOrderAdditional(
         ORDER_ADDITIONAL_INFO,
@@ -536,7 +563,9 @@ export class PaymentService {
       );
       const result = await createOrUpdateCustomObject(payload);
       if (!result) {
-        logger.error('Update OrderAdditional fail : Update payment custom object error');
+        logger.error(
+          'Update OrderAdditional fail : Update payment custom object error'
+        );
         return {
           statusCode: 500,
           statusMessage: 'Update OrderAdditional custom object error',
@@ -560,9 +589,11 @@ export class PaymentService {
   public testCoupon = async (
     accessToken: any,
     id: string,
-    body: any,
+    body: any
   ): Promise<any> => {
-    const commercetoolsMeCartClient = new CommercetoolsMeCartClient(accessToken);
+    const commercetoolsMeCartClient = new CommercetoolsMeCartClient(
+      accessToken
+    );
 
     const ctOrder: Order = await this.getCtOrderById(accessToken, id);
     const ctCartId = ctOrder.cart?.id;
@@ -572,7 +603,10 @@ export class PaymentService {
 
     console.log('ctOrder.id', ctOrder.id);
     console.log('ctOrder.orderState', ctOrder.orderState);
-    console.log('JSON.stringify(ctOrder.customLineItems)', JSON.stringify(ctOrder.customLineItems));
+    console.log(
+      'JSON.stringify(ctOrder.customLineItems)',
+      JSON.stringify(ctOrder.customLineItems)
+    );
     console.log('ctCartId', ctCartId);
     const ctCart = await commercetoolsMeCartClient.getCartById(ctCartId);
     if (!ctCart) {
@@ -582,10 +616,18 @@ export class PaymentService {
     // console.log('ctCart.lineItems', ctCart.lineItems);
 
     // 1) Get Customer Session by CT Cart ID
-    const customerSession = await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
-    const processCouponEffectsV1 = this.talonOneCouponAdapter.processCouponEffects(customerSession.effects);
-    console.log('processCouponEffectsV1.acceptedCoupons', processCouponEffectsV1.acceptedCoupons);
-    console.log('processCouponEffectsV1.rejectedCoupons', processCouponEffectsV1.rejectedCoupons);
+    const customerSession =
+      await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
+    const processCouponEffectsV1 =
+      this.talonOneCouponAdapter.processCouponEffects(customerSession.effects);
+    console.log(
+      'processCouponEffectsV1.acceptedCoupons',
+      processCouponEffectsV1.acceptedCoupons
+    );
+    console.log(
+      'processCouponEffectsV1.rejectedCoupons',
+      processCouponEffectsV1.rejectedCoupons
+    );
     const couponCodes = [];
     for (const applyCoupon of processCouponEffectsV1.applyCoupons) {
       couponCodes.push(applyCoupon.code);
@@ -596,26 +638,39 @@ export class PaymentService {
     console.log('couponCodes', couponCodes);
 
     // 2) Update Cart Data with ***CouponCodes***
-    const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
-      profileId: ctCart.id,
-      ctCartData: ctCart,
-      couponCodes,
-    });
-    const updatedCustomerSession = await talonOneIntegrationAdapter.updateCustomerSession(
-      ctCart.id,
-      customerSessionPayload
+    const customerSessionPayload =
+      talonOneIntegrationAdapter.buildCustomerSessionPayload({
+        profileId: ctCart.id,
+        ctCartData: ctCart,
+        couponCodes,
+      });
+    const updatedCustomerSession =
+      await talonOneIntegrationAdapter.updateCustomerSession(
+        ctCart.id,
+        customerSessionPayload
+      );
+    const processCouponEffectsV2 =
+      this.talonOneCouponAdapter.processCouponEffects(
+        updatedCustomerSession.effects
+      );
+    console.log(
+      'processCouponEffectsV2.acceptedCoupons',
+      processCouponEffectsV2.acceptedCoupons
     );
-    const processCouponEffectsV2 = this.talonOneCouponAdapter.processCouponEffects(updatedCustomerSession.effects);
-    console.log('processCouponEffectsV2.acceptedCoupons', processCouponEffectsV2.acceptedCoupons);
-    console.log('processCouponEffectsV2.rejectedCoupons', processCouponEffectsV2.rejectedCoupons);
+    console.log(
+      'processCouponEffectsV2.rejectedCoupons',
+      processCouponEffectsV2.rejectedCoupons
+    );
     if (processCouponEffectsV2.rejectedCoupons.length > 0) {
       throw {
         statusCode: 400,
         rejectedCoupons: processCouponEffectsV2.rejectedCoupons,
-      }
+      };
     }
 
-    console.log('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee');
+    console.log(
+      'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+    );
 
     return ctCart;
   };
@@ -626,11 +681,9 @@ export class PaymentService {
     id: string,
     partailValidateList: any[] = []
   ): Promise<any> => {
-    const defaultValidateList = ['BLACKLIST', 'CAMPAIGN'];
+    const defaultValidateList = ['BLACKLIST', 'CAMPAIGN', 'COUPON'];
 
     try {
-
-
       let validateList = defaultValidateList;
       if (partailValidateList.length) {
         validateList = partailValidateList;
@@ -659,13 +712,15 @@ export class PaymentService {
           await this.validateBlacklist(ctOrder);
         }
 
-        // //STEP #3 - Validate Campaign & Promotion Set
-        // if (validateList.includes('CAMPAIGN')) {
-        //   await this.validateCampaign(ctOrder);
-        // }
+        //STEP #3 - Validate Campaign & Promotion Set
+        if (validateList.includes('CAMPAIGN')) {
+          await this.validateCampaign(ctOrder);
+        }
 
         //STEP #4 - Validate Coupon
-        await this.handleAutoRemoveCoupons(ctOrder);
+        if (validateList.includes('COUPON')) {
+          await this.validateCoupon(ctOrder);
+        }
 
         logger.info(`End retry payment process: ${id}`);
         if (result.statusCode == 200) {
@@ -677,14 +732,11 @@ export class PaymentService {
         logger.error('Status not match');
         return null;
       }
-
     } catch (e) {
       console.log('error', e);
-      logger.error(e)
-      throw e
+      logger.error(e);
+      throw e;
     }
-
-
   };
 
   public buildPaymentInfoRetry = () => {
@@ -695,27 +747,68 @@ export class PaymentService {
       creditCardNumber: '',
       created: new Date().toISOString(),
       paymentState: PAYMENT_STATES.PENDING,
-      chargeId: ''
-    }
+      chargeId: '',
+    };
 
     return paymentInfoRetry;
-  }
+  };
 
-  private async handleAutoRemoveCoupons(ctCart: any): Promise<void> {
-    const { updatedCart, permanentlyInvalidRejectedCoupons } =
-      await this.couponService.autoRemoveInvalidCouponsAndReturnOnce(ctCart);
-    ctCart = updatedCart;
-    if (permanentlyInvalidRejectedCoupons.length > 0) {
-      throw createStandardizedError(
-        {
-          statusCode: HTTP_STATUSES.BAD_REQUEST,
-          statusMessage: 'Some coupons were rejected during processing.',
-          data: permanentlyInvalidRejectedCoupons,
-        },
-        'handleAutoRemoveCoupons'
-      );
+  private validateCoupon = async (ctOrder: any): Promise<any> => {
+    try {
+      const ctCartId = ctOrder.cart?.id;
+      if (!ctCartId) {
+        throw new Error('ctCartId invalid');
+      }
+
+      // 1) Get Customer Session by CT Cart ID
+      const customerSession =
+        await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
+      const processCouponEffectsV1 =
+        this.talonOneCouponAdapter.processCouponEffects(
+          customerSession.effects
+        );
+      const couponCodes = [];
+      for (const applyCoupon of processCouponEffectsV1.applyCoupons) {
+        couponCodes.push(applyCoupon.code);
+      }
+      for (const rejectedCoupon of processCouponEffectsV1.rejectedCoupons) {
+        couponCodes.push(rejectedCoupon.code);
+      }
+
+      // 2) Update Cart Data with ***CouponCodes***
+      const customerSessionPayload =
+        talonOneIntegrationAdapter.buildCustomerSessionPayload({
+          profileId: ctCartId,
+          ctCartData: ctOrder,
+          couponCodes,
+        });
+      const updatedCustomerSession =
+        await talonOneIntegrationAdapter.updateCustomerSession(
+          ctCartId,
+          customerSessionPayload
+        );
+      const processCouponEffectsV2 =
+        this.talonOneCouponAdapter.processCouponEffects(
+          updatedCustomerSession.effects
+        );
+      if (processCouponEffectsV2.rejectedCoupons.length > 0) {
+        throw {
+          statusCode: 500,
+          statusMessage: `COUPON_VALIDATE_FAILED`,
+          rejectedCoupons: processCouponEffectsV2.rejectedCoupons
+        };
+      }
+      logger.info(`Coupon validation passed`);
+    } catch (error: any) {
+      logger.error('Coupon validation fail : ' + error);
+      throw {
+        statusCode: 400,
+        statusMessage:
+          error?.statusMessage ||
+          error.message ||
+          EXCEPTION_MESSAGES.BAD_REQUEST,
+        errorCode: 'COUPON_VALIDATE_FAILED',
+      };
     }
-    logger.info(`Coupon validation passed`);
-  }
-
+  };
 }
