@@ -118,6 +118,7 @@ export const complete = async (req: Request, res: Response) => {
         }
         
         const charge = body.data
+        const paymentSuccess: boolean = (charge.capture && charge.paid);
         logger.info(`Start complete charge process: ${charge.id}`)
 
         const payment = await getPaymentByKey(charge.id)
@@ -141,8 +142,24 @@ export const complete = async (req: Request, res: Response) => {
             return
         }
 
+        if (paymentSuccess) {
+            const orderAdditional = await getCustomObject(ORDER_ADDITIONAL_INFO, order.id)
+            if (!orderAdditional) {
+                logger.info(`Not Found OrderAdditional: ${order.id}`)
+                res.status(500).send()
+                return;
+            }
+            const build = buildOrderAdditionalComplete(orderAdditional, charge);
+            const updateResult = await updateOrderAdditional(order.id, build.value);
+            logger.info(`Update OrderAdditional: ${updateResult.id}`);
+            if (!updateResult) {
+                res.status(500).send()
+                return;
+            }
+        }
+
         let payload = {}
-        payload = (charge.capture && charge.paid) ? wrapUpdatePaymentSuccess(order.version) : wrapUpdatePaymentFail(order.version)
+        payload = (paymentSuccess) ? wrapUpdatePaymentSuccess(order.version) : wrapUpdatePaymentFail(order.version)
         const orderResult = await updateOrder(order.id, payload)
         if (!orderResult) {
             res.status(500).send()
@@ -165,20 +182,6 @@ export const complete = async (req: Request, res: Response) => {
             } else {
                 logger.info(`No cart in order: ${order.id}`)
             }
-
-            const orderAdditional = await getCustomObject(ORDER_ADDITIONAL_INFO, order.id)
-            if (!orderAdditional) {
-                logger.info(`Not Found OrderAdditional: ${order.id}`)
-                res.status(500).send()
-                return;
-            }
-            const build = buildOrderAdditionalComplete(orderAdditional, charge);
-            const updateResult = await updateOrderAdditional(order.id, build.value);
-            if (!updateResult) {
-                res.status(500).send()
-                return;
-            }
-            logger.info(`Update OrderAdditional: ${updateResult.id}`);
         }
 
         res.status(200).send()

@@ -106,9 +106,10 @@ export const buildOrderAdditionalComplete = (orderAdditional: CustomObject, char
       if (!_.isEmpty(obj.chargeId) && obj.paymentState === 'Pending' && obj.chargeId === charge.id) {
 
         let phoneNumber = _.get(charge, 'source.phone_number', '');
-        let bank = _.get(charge, 'source.bank', '');
+        let bank = _.get(charge, 'card.bank', '');
         let buyerName = _.get(charge, 'source.provider_references.buyer_name', '');
-
+        
+        if (_.isEmpty(buyerName)) buyerName = _.get(charge, 'card.name', '');
         if (_.isEmpty(phoneNumber)) phoneNumber = '';
         if (_.isEmpty(bank)) bank = '';
         if (_.isEmpty(buyerName)) buyerName = '';

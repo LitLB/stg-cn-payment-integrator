@@ -482,6 +482,162 @@ class TalonOneEffectConverter {
 		return baht * Math.pow(10, fractionDigits)
 	}
 
+	async wrapCTFreeGiftContext(benefits: any[]) {
+		const allSkus = benefits.flatMap((benefit) =>
+			benefit.freeGiftProductSkus.map((product: any) => product.sku)
+		);
+
+		let products = [];
+		if (allSkus.length) {
+			const result = await this.ctProductClient.getProductsBySkus(allSkus);
+			products = result?.body?.results;
+		}
+
+		let skuMapProductId: any = {};
+		const productMap: any = {};
+
+		products.forEach((product: any) => {
+			const { id: productId, masterVariant, variants } = product;
+			const allVariants = [masterVariant, ...variants];
+
+			skuMapProductId = allVariants.reduce((acc: any, variant: any) => {
+				const sku = variant.sku;
+
+				acc[sku] = productId;
+
+				return acc;
+			}, skuMapProductId);
+
+			productMap[productId] = {
+				product,
+				allVariants,
+			};
+		});
+
+		const wrappedBenefits = benefits.map((benefit: any) => {
+			const { freeGiftProductSkus, ...benefitDetail } = benefit;
+			const freeGiftProductMap = freeGiftProductSkus
+				.map((product: any) => product.sku)
+				.reduce((acc: any, sku: any) => {
+					const productId = skuMapProductId[sku]
+					if (!productId) {
+						return acc;
+					}
+					if (!acc?.[productId]) {
+						acc[productId] = [];
+					}
+
+					acc[skuMapProductId[sku]].push(sku);
+
+					return acc;
+				}, {});
+
+			const freeGiftProducts = [];
+			for (const [productId, skus] of Object.entries(
+				freeGiftProductMap as Record<string, any[]>
+			)) {
+				const { product, allVariants } = productMap[productId];
+				const { masterVariant, variants, ...productDetail } = product;
+				const matchedVariants = allVariants.filter((variant: any) =>
+					skus.includes(variant.sku)
+				);
+				freeGiftProducts.push({
+					...productDetail,
+					variants: matchedVariants,
+				});
+			}
+
+			const { discountBaht, specialPrice } = benefitDetail
+
+			return {
+				...benefitDetail,
+				discountBaht: this.bahtToStang(discountBaht),
+				specialPrice: this.bahtToStang(specialPrice),
+				freeGiftProducts,
+			};
+		}).filter((benefit: any) => benefit.freeGiftProducts.length);
+
+		return wrappedBenefits;
+	}
+
+	async wrapCTAddonContext(benefits: any[]) {
+		const allSkus = benefits.flatMap((benefit) =>
+			benefit.addOnProductSkus.map((product: any) => product.sku)
+		);
+
+		let products = [];
+		if (allSkus.length) {
+			const result = await this.ctProductClient.getProductsBySkus(allSkus);
+			products = result?.body?.results;
+		}
+
+		let skuMapProductId: any = {};
+		const productMap: any = {};
+
+		products.forEach((product: any) => {
+			const { id: productId, masterVariant, variants } = product;
+			const allVariants = [masterVariant, ...variants];
+
+			skuMapProductId = allVariants.reduce((acc: any, variant: any) => {
+				const sku = variant.sku;
+
+				acc[sku] = productId;
+
+				return acc;
+			}, skuMapProductId);
+
+			productMap[productId] = {
+				product,
+				allVariants,
+			};
+		});
+
+		const wrappedBenefits = benefits.map((benefit: any) => {
+			const { addOnProductSkus, ...benefitDetail } = benefit;
+			const addOnProductMap = addOnProductSkus
+				.map((product: any) => product.sku)
+				.reduce((acc: any, sku: any) => {
+					const productId = skuMapProductId[sku]
+					if (!productId) {
+						return acc;
+					}
+					if (!acc?.[productId]) {
+						acc[productId] = [];
+					}
+
+					acc[skuMapProductId[sku]].push(sku);
+
+					return acc;
+				}, {});
+
+			const addOnProducts = [];
+			for (const [productId, skus] of Object.entries(
+				addOnProductMap as Record<string, any[]>
+			)) {
+				const { product, allVariants } = productMap[productId];
+				const { masterVariant, variants, ...productDetail } = product;
+				const matchedVariants = allVariants.filter((variant: any) =>
+					skus.includes(variant.sku)
+				);
+				addOnProducts.push({
+					...productDetail,
+					variants: matchedVariants,
+				});
+			}
+
+			const { discountBaht, specialPrice } = benefitDetail
+
+			return {
+				...benefitDetail,
+				discountBaht: this.bahtToStang(discountBaht),
+				specialPrice: this.bahtToStang(specialPrice),
+				addOnProducts,
+			};
+		}).filter((benefit: any) => benefit.addOnProducts.length);
+
+		return wrappedBenefits;
+	}
+
 	async wrapCTContext(benefits: any[]) {
 		// get skus from benefits
 
@@ -696,59 +852,293 @@ class TalonOneEffectConverter {
 			if (productType !== 'main_product') {
 				return newLineItem
 			}
-
 			const productGroupBenefit = productGroupBenefits.find((productGroupBenefit: any) => {
 				return productGroupBenefit.sku === sku &&
 					productGroupBenefit.productType === productType &&
 					productGroupBenefit.productGroup === productGroup
 			})
 
-			let privilege = {}
+			let privilege = null
+			const discounts: any[] = []
+			const otherPayments: any[] = []
 
 			if (productGroupBenefit) {
 				const {
+					benefitType,
+					campaignCode,
+					campaignName,
+					promotionSetCode,
+					promotionSetProposition,
+					groupCode,
 					products,
-					// otherPayments
+					otherPayments: otherPaymentsFromGroup
 				} = productGroupBenefit
 
 				const product = products.find((product: any) => product.productCode === sku)
+				const {
+					source,
+					productType,
+					productCode,
+					minBuy,
+					discountBaht,
+					discountPercent,
+					haveOtp,
+					forcePromotion
+				} = product
 
+				// Find other payments
+				const otherPayment = otherPaymentsFromGroup.find((otherPayment: any) => otherPayment.productCode === sku)
+				if (otherPayment) {
+					const { otherPaymentCode, otherPaymentAmt } = otherPayment
+
+					otherPayments.push({
+						source: 'promotionProductGroupOtherPayment',
+						promotionSetCode,
+						productType,
+						groupCode,
+						productCode,
+						otherPaymentCode,
+						otherPaymentAmt
+					})
+				}
+
+				privilege = {
+					campaignCode,
+					campaignName,
+					promotionSetCode,
+					promotionSetProposition
+				}
+
+				if (discountBaht > 0) {
+					discounts.push({
+						benefitType,
+						promotionSetCode,
+						promotionSetProposition,
+						source,
+						productType,
+						groupCode,
+						productCode,
+						minBuy,
+						discountBaht,
+						discountPercent,
+						haveOtp,
+						forcePromotion
+					})
+				}
+			}
+
+			const productBenefit = productBenefits.find((productBenefit: any) => {
+				return productBenefit.sku === sku &&
+					productBenefit.productType === productType &&
+					productBenefit.productGroup === productGroup
+			})
+
+			if (productBenefit) {
 				const {
 					benefitType,
 					campaignCode,
+					campaignName,
 					promotionSetCode,
 					promotionSetProposition,
-					type,
-					groupCode,
-					// productCode,
-					// minBuy,
+					product,
+					otherPayments: otherPaymentsFromProduct
+				} = productBenefit
+
+				const {
+					source,
+					productType,
+					productCode,
+					minBuy,
 					discountBaht,
 					discountPercent,
-					// haveOtp,
+					haveOtp,
 					forcePromotion
 				} = product
 
 				privilege = {
-					// TODO: add promotion set detail, max received. curren total selected item
-					benefitType,
-					type,
 					campaignCode,
+					campaignName,
 					promotionSetCode,
-					promotionSetProposition,
-					groupCode,
-					discountBaht: this.bahtToStang(discountBaht),
-					discountPercent,
-					isForcePromotion: forcePromotion
+					promotionSetProposition
+				}
+
+				// Find other payments
+				const otherPayment = otherPaymentsFromProduct.find((otherPayment: any) => otherPayment.productCode === sku)
+				if (otherPayment) {
+					const { otherPaymentCode, otherPaymentAmt } = otherPayment
+
+					otherPayments.push({
+						source: 'promotionProductOtherPayment',
+						promotionSetCode,
+						productCode,
+						otherPaymentCode,
+						otherPaymentAmt
+					})
+				}
+
+				if (discountBaht > 0) {
+					discounts.push({
+						benefitType,
+						promotionSetCode,
+						promotionSetProposition,
+						source,
+						productType,
+						productCode,
+						minBuy,
+						discountBaht,
+						discountPercent,
+						haveOtp,
+						forcePromotion
+					})
 				}
 			}
 
 			return {
 				...newLineItem,
-				privilege
+				privilege,
+				discounts,
+				otherPayments
 			}
 		})
 
 		return newLineItems
+	}
+
+	attachFreeGiftBenefits(lineItems: any[], freeGiftBenefits: any[]) {
+		const freeGiftItemsMapQuantity = lineItems
+			.filter((lineItem: any) => lineItem?.custom.fields?.productType === 'free_gift')
+			.reduce((acc: any, lineItem: any) => {
+				const { variant, quantity } = lineItem
+				const sku = variant.sku
+				const productGroup = lineItem?.custom.fields?.productGroup
+				const freeGiftGroup = lineItem?.custom.fields?.freeGiftGroup
+				acc[productGroup] = acc[productGroup] || {}
+				acc[productGroup][freeGiftGroup] = acc[productGroup][freeGiftGroup] || {}
+				acc[productGroup][freeGiftGroup][sku] = quantity
+
+				return acc;
+			}, {});
+
+		const lineItemsWithBenefits = lineItems.map((lineItem: any) => {
+			const { custom, variant } = lineItem;
+			const lineItemSku = variant.sku
+			const lineItemProductType = custom?.fields?.productType
+			const lineItemProductGroup = custom?.fields?.productGroup
+			const lineItemExistingAvailableBenefits = lineItem.availableBenefits || [];
+
+			const availableBenefits = freeGiftBenefits
+				.filter((wrappedBenefit: any) => (
+					wrappedBenefit.sku === lineItemSku &&
+					wrappedBenefit.productType === lineItemProductType &&
+					wrappedBenefit.productGroup === lineItemProductGroup
+				))
+				.map(
+					({ freeGiftProducts, ...wrappedBenefit }: any) => {
+						const { group: freeGiftGroup } = wrappedBenefit
+
+						const allSkus = freeGiftProducts.flatMap((addOnProduct: any) =>
+							addOnProduct.variants.map((variant: any) => variant.sku)
+						);
+
+						const totalSelectedItem = allSkus.reduce(
+							(acc: any, currentSku: any) => {
+								if (freeGiftItemsMapQuantity?.[lineItemProductGroup]?.[freeGiftGroup]?.[currentSku]) {
+									acc += freeGiftItemsMapQuantity?.[lineItemProductGroup]?.[freeGiftGroup]?.[currentSku];
+								}
+
+								return acc;
+							},
+							0
+						);
+
+						const newFreeGiftProducts = freeGiftProducts.map((freeGiftProduct: any) => ({
+							...freeGiftProduct,
+							variants: freeGiftProduct.variants.map((variant: any) => ({
+								...variant,
+								totalSelectedItem: freeGiftItemsMapQuantity?.[lineItemProductGroup]?.[freeGiftGroup]?.[variant.sku] || 0,
+							})),
+						}));
+
+						return {
+							...wrappedBenefit,
+							freeGiftProducts: newFreeGiftProducts,
+							totalSelectedItem,
+						};
+					});
+
+			return {
+				...lineItem,
+				availableBenefits: [...lineItemExistingAvailableBenefits, ...availableBenefits],
+			};
+		});
+
+		const newLineItems = [...lineItemsWithBenefits].map((newLineItem: any) => {
+			const { custom } = newLineItem
+			const productType = custom?.fields?.productType
+
+			if (productType !== 'free_gift') {
+				return newLineItem
+			}
+
+			const productGroup = custom?.fields?.productGroup
+			const freeGiftGroup = custom?.fields?.freeGiftGroup
+
+			const mainProductLineItemWithBenefits = lineItemsWithBenefits.find((lineItemsWithBenefit: any) => {
+				const { custom } = lineItemsWithBenefit
+				return custom?.fields?.productType === 'main_product' &&
+					custom?.fields?.productGroup === productGroup
+			})
+
+			const { availableBenefits } = mainProductLineItemWithBenefits
+			const matchedBenefit = availableBenefits.find((availableBenefit: any) =>
+				availableBenefit.benefitType === 'free_gift' &&
+				availableBenefit.group === freeGiftGroup
+			)
+
+			let privilege = null
+			const discounts = []
+
+			if (matchedBenefit) {
+				const {
+					campaignCode,
+					campaignName,
+					promotionSetCode,
+					promotionSetProposition,
+					benefitType,
+					group,
+					discountBaht,
+					discountPercent,
+					specialPrice,
+					isForcePromotion
+				} = matchedBenefit;
+
+				privilege = {
+					campaignCode,
+					campaignName,
+					promotionSetCode,
+					promotionSetProposition,
+				};
+
+				discounts.push({
+					benefitType,
+					promotionSetCode,
+					promotionSetProposition,
+					group,
+					discountBaht,
+					discountPercent,
+					specialPrice,
+					isForcePromotion
+				})
+			}
+
+			return {
+				...newLineItem,
+				privilege,
+				discounts
+			};
+		});
+
+		return newLineItems;
 	}
 
 	attachAddOnBenefits(lineItems: any[], addOnbenefits: any[]) {
@@ -761,37 +1151,43 @@ class TalonOneEffectConverter {
 				const { variant, quantity } = lineItem
 				const sku = variant.sku
 				const productGroup = lineItem?.custom.fields?.productGroup
+				const addOnGroup = lineItem?.custom.fields?.addOnGroup
 				acc[productGroup] = acc[productGroup] || {}
-				acc[productGroup][sku] = quantity
+				acc[productGroup][addOnGroup] = acc[productGroup][addOnGroup] || {}
+				acc[productGroup][addOnGroup][sku] = quantity
 
 				return acc;
 			}, {});
 
 		const lineItemsWithBenefits = lineItems.map((lineItem: any) => {
 			const { custom, variant } = lineItem;
-			const sku = variant.sku
-			const productType = custom?.fields?.productType
-			const productGroup = custom?.fields?.productGroup
+			const lineItemSku = variant.sku
+			const lineItemProductType = custom?.fields?.productType
+			const lineItemProductGroup = custom?.fields?.productGroup
+			const lineItemExistingAvailableBenefits = lineItem.availableBenefits || [];
 
 			const availableBenefits = addOnbenefits
 				.filter(
 					(wrappedBenefit: any) => {
-						return wrappedBenefit.sku === sku &&
-							wrappedBenefit.productType === productType &&
-							wrappedBenefit.productGroup === productGroup
+						return wrappedBenefit.sku === lineItemSku &&
+							wrappedBenefit.productType === lineItemProductType &&
+							wrappedBenefit.productGroup === lineItemProductGroup
 					})
 				.map(
 					({
 						addOnProducts,
 						...wrappedBenefit
 					}: any) => {
+						const { group: addOnGroup } = wrappedBenefit
+
 						const allSkus = addOnProducts.flatMap((addOnProduct: any) =>
 							addOnProduct.variants.map((variant: any) => variant.sku)
 						);
+
 						const totalSelectedItem = allSkus.reduce(
 							(acc: any, currentSku: any) => {
-								if (addOnItemsMapQuantity?.[productGroup]?.[currentSku]) {
-									acc += addOnItemsMapQuantity?.[productGroup]?.[currentSku];
+								if (addOnItemsMapQuantity?.[lineItemProductGroup]?.[addOnGroup]?.[currentSku]) {
+									acc += addOnItemsMapQuantity?.[lineItemProductGroup]?.[addOnGroup]?.[currentSku];
 								}
 
 								return acc;
@@ -803,7 +1199,7 @@ class TalonOneEffectConverter {
 							...addOnProduct,
 							variants: addOnProduct.variants.map((variant: any) => ({
 								...variant,
-								totalSelectedItem: addOnItemsMapQuantity?.[productGroup]?.[variant.sku] || 0,
+								totalSelectedItem: addOnItemsMapQuantity?.[lineItemProductGroup]?.[addOnGroup]?.[variant.sku] || 0,
 							})),
 						}));
 
@@ -818,7 +1214,7 @@ class TalonOneEffectConverter {
 
 			return {
 				...lineItem,
-				availableBenefits,
+				availableBenefits: [...lineItemExistingAvailableBenefits, ...availableBenefits],
 			};
 		});
 
@@ -830,7 +1226,6 @@ class TalonOneEffectConverter {
 			}
 			const productGroup = custom?.fields?.productGroup
 			const addOnGroup = custom?.fields?.addOnGroup
-			// ! Add On
 
 			const mainProductLineItemWithBenefits = lineItemsWithBenefits.find((lineItemsWithBenefit: any) => {
 				const { custom } = lineItemsWithBenefit
@@ -844,15 +1239,15 @@ class TalonOneEffectConverter {
 				return availableBenefit.group === addOnGroup
 			})
 
-			let privilege = {}
-
+			let privilege = null
+			const discounts = []
 			if (matchedBenefit) {
 				const {
 					campaignCode,
+					campaignName,
 					promotionSetCode,
 					promotionSetProposition,
 					benefitType,
-					type,
 					group,
 					discountBaht,
 					discountPercent,
@@ -860,10 +1255,14 @@ class TalonOneEffectConverter {
 					isForcePromotion
 				} = matchedBenefit
 				privilege = {
-					// TODO: add promotion set detail, max received. curren total selected item
-					benefitType,
-					type,
 					campaignCode,
+					campaignName,
+					promotionSetCode,
+					promotionSetProposition,
+				}
+
+				discounts.push({
+					benefitType,
 					promotionSetCode,
 					promotionSetProposition,
 					group,
@@ -871,12 +1270,13 @@ class TalonOneEffectConverter {
 					discountPercent,
 					specialPrice,
 					isForcePromotion
-				}
+				})
 			}
 
 			return {
 				...newLineItem,
-				privilege
+				privilege,
+				discounts
 			}
 		})
 
@@ -892,13 +1292,19 @@ class TalonOneEffectConverter {
 		const convertedEffects = filteredEffects.map((filteredEffect: any) => this.convert(filteredEffect, cartItems));
 
 		const benefits = convertedEffects.map(this.getBenefit)
+
+		const freeGiftBenefits = benefits.map((item: any) => item.freeGiftBenefits).flat();
+		const wrappedFreeGiftbenefits = await this.wrapCTFreeGiftContext(freeGiftBenefits);
+
 		const addOnBenefits = benefits.map((item: any) => item.addOnBenefits).flat();
-		const wrappedAddOnbenefits = await this.wrapCTContext(addOnBenefits);
+		const wrappedAddOnbenefits = await this.wrapCTAddonContext(addOnBenefits);
 
 		const productGroupBenefits = benefits.map((item: any) => item.productGroupBenefits).flat()
+
 		const productBenefits = benefits.map((item: any) => item.productBenefits).flat()
 
 		return {
+			freeGiftBenefits: wrappedFreeGiftbenefits,
 			addOnbenefits: wrappedAddOnbenefits,
 			productGroupBenefits,
 			productBenefits
@@ -926,10 +1332,12 @@ class TalonOneEffectConverter {
 	}
 
 	async getCtLineItemWithCampaignBenefits(ctCart: any) {
-		const { addOnbenefits, productGroupBenefits, productBenefits } = await this.getBenefitByCtCart(ctCart)
+		const { freeGiftBenefits, addOnbenefits, productGroupBenefits, productBenefits } = await this.getBenefitByCtCart(ctCart)
 
 		let { lineItems } = ctCart
+
 		lineItems = this.attachMainProductBenefits(lineItems, productGroupBenefits, productBenefits)
+		lineItems = this.attachFreeGiftBenefits(lineItems, freeGiftBenefits)
 		lineItems = this.attachAddOnBenefits(lineItems, addOnbenefits)
 
 
