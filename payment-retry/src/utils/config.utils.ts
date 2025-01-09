@@ -21,7 +21,7 @@ export const readConfiguration = () => {
     ctpClientId: process.env.CTP_CLIENT_ID as string,
     ctpClientSecret: process.env.CTP_CLIENT_SECRET as string,
     ctpAddCustomCouponLineItemPrefix: process.env.CTP_ADD_CUSTOM_COUPON_LINE_ITEM_PREFIX as string,
-    ctpTaxCategoryId: process.env.CTP_TAX_CATEGORY_ID as string,
+    ctpTaxCategoryId: "fb18160d-f163-4d67-9e9c-f657653fdf25",//process.env.CTP_TAX_CATEGORY_ID as string,
     bffCtpClientId: process.env.BFF_CTP_CLIENT_ID as string,
     bffCtpClientSecret: process.env.BFF_CTP_CLIENT_SECRET as string,
     t1: {
@@ -34,7 +34,7 @@ export const readConfiguration = () => {
       accessKeyId: process.env.AWS_ACCESS_KEY_ID,
       secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     },
-    ctpDefaultCouponLimit: process.env.CTP_DEFAULT_COUPON_LIMIT as string
+    ctpDefaultCouponLimit: "4"//process.env.CTP_DEFAULT_COUPON_LIMIT as string
   };
 
   const validationErrors = getValidateMessages(envValidators, envVars);

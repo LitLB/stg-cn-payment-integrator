@@ -70,12 +70,6 @@ deployAs:
         - key: T1_API_KEY_PREFIX
           description: Talon.one API Key Prefix used for identifying API keys
           required: true
-        - key: CTP_DEFAULT_COUPON_LIMIT
-          description: Limit coupon
-          required: true
-        - key: CTP_ADD_CUSTOM_OTHER_PAYMENT_LINE_ITEM_PREFIX
-          description: custom other payment
-          required: true
       securedConfiguration:
         - key: CTP_PROJECT_KEY
           description: commercetools Composable Commerce project key
@@ -109,8 +103,5 @@ deployAs:
           required: true
         - key: OMISE_SECRET_KEY
           description: omise secret key
-          required: true
-        - key: CTP_TAX_CATEGORY_ID
-          description: Tax Category ID
           required: true
 
