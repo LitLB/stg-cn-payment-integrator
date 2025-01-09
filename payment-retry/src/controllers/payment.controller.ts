@@ -40,7 +40,7 @@ export class PaymentController {
 
             return res.status(200).json(response);
         } catch (error: any) {
-            let statusCode,statusMessage
+            let statusCode,statusMessage,data
             if (error?.body) {
                 statusCode = error.body.statusCode || 500;
                 statusMessage = error.body.message || EXCEPTION_MESSAGES.SERVER_ERROR;
@@ -48,10 +48,20 @@ export class PaymentController {
                 statusCode = error.statusCode || 500;
                 statusMessage = error.statusMessage || EXCEPTION_MESSAGES.SERVER_ERROR;
             }
-            return res.status(statusCode).json({
+            let result = {
                 statusCode,
                 statusMessage
-            });
+            }
+            if (error?.errorCode == 'COUPON_VALIDATE_FAILED') {
+                data = statusMessage || []
+                statusMessage = error?.errorCode
+                result = {
+                    statusCode,
+                    statusMessage,
+                    data
+                } as { statusCode: string; statusMessage: string; data: any };
+            }
+            return res.status(statusCode).json(result);
         }
     }
 }

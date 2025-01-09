@@ -696,8 +696,7 @@ export class PaymentService {
       if (processCouponEffectsV2.rejectedCoupons.length > 0) {
         throw {
           statusCode: 500,
-          statusMessage: `COUPON_VALIDATE_FAILED`,
-          rejectedCoupons: processCouponEffectsV2.rejectedCoupons
+          statusMessage: processCouponEffectsV2.rejectedCoupons
         };
       }
       logger.info(`Coupon validation passed`);
