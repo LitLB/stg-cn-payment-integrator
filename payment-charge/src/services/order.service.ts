@@ -11,9 +11,6 @@ export const wrapUpdatePaymentVerified = (version: number, paymentID: string) =>
     version,
     actions: [
       wrapTransitionState('payment_verified'),
-      wrapOrderState('Open'),
-      wrapPaymentState('Pending'),
-      wrapShipmentState('Pending'),
       wrapPayment(paymentID)
     ]
   }
@@ -49,24 +46,10 @@ const wrapTransitionState = (state: string) => {
   }
 }
 
-const wrapOrderState = (state: string) => {
-  return {
-    action: 'changeOrderState',
-    orderState: state
-  }
-}
-
 const wrapPaymentState = (state: string) => {
   return {
     action: 'changePaymentState',
     paymentState: state
-  }
-}
-
-const wrapShipmentState = (state: string) => {
-  return {
-    action: 'changeShipmentState',
-    shipmentState: state
   }
 }
 
