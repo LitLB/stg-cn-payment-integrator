@@ -6,7 +6,6 @@ import { talonOneEffectConverter } from '../adapters/talon-one-effect-converter'
 import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
 import { BlacklistService } from './blacklist.service';
-import { CouponService } from './coupon.service';
 import {
   retrieveFirstAndLastDigits,
   retrievePhoneNumber,
@@ -24,6 +23,7 @@ import { HTTP_STATUSES } from '../constants/http.constant';
 import CommercetoolsMeCartClient from '../adapters/me/ct-me-cart-client';
 import { Order } from '@commercetools/platform-sdk';
 import { talonOneIntegrationAdapter } from '../adapters/talon-one.adapter';
+import { CouponService } from './coupon.service';
 
 interface ShippingAddress {
   firstName: string;
@@ -71,8 +71,9 @@ const retrySchema = Joi.object({
 export class PaymentService {
   private talonOneCouponAdapter: TalonOneCouponAdapter;
   private blacklistService: BlacklistService;
-  private couponService: CouponService;
   private talonOneEffectConverter: typeof talonOneEffectConverter;
+  private couponService: CouponService;
+  
   constructor() {
     this.talonOneCouponAdapter = new TalonOneCouponAdapter();
     this.talonOneEffectConverter = talonOneEffectConverter;
@@ -594,6 +595,7 @@ export class PaymentService {
       const orderId = id;
       const { payment } = payload;
       const ctOrder = await this.getCtOrderById(accessToken, orderId);
+
       logger.info(
         `Retry payment order ${id}: ${JSON.stringify({ ctOrder, payment })}`
       );
@@ -622,6 +624,7 @@ export class PaymentService {
         //STEP #4 - Validate Coupon
         if (validateList.includes('COUPON')) {
           await this.validateCoupon(ctOrder);
+          await this.couponService.checkCouponPriceChangeExistsByCtOrder(ctOrder);
         }
 
         logger.info(`End retry payment process: ${id}`);
@@ -670,8 +673,8 @@ export class PaymentService {
           customerSession.effects
         );
       const couponCodes = [];
-      for (const applyCoupon of processCouponEffectsV1.applyCoupons) {
-        couponCodes.push(applyCoupon.code);
+      for (const acceptedCoupon of processCouponEffectsV1.acceptedCoupons) {
+        couponCodes.push(acceptedCoupon.code);
       }
       for (const rejectedCoupon of processCouponEffectsV1.rejectedCoupons) {
         couponCodes.push(rejectedCoupon.code);

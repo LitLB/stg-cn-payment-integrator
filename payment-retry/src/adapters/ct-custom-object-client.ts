@@ -6,6 +6,7 @@ import { PAYMENT_OMISE_CONTAINER, PAYMENT_OMISE_KEY_PREFIX, ORDER_ADDITIONAL_INF
 import { readConfiguration } from '../utils/config.utils';
 import { IOrderAdditional } from '../interfaces/order-additional.interface';
 import { logger } from '../utils/logger.utils';
+import { Coupon } from '../interfaces/coupon.interface';
 
 class CommercetoolsCustomObjectClient {
 	private static instance: CommercetoolsCustomObjectClient;
@@ -273,6 +274,36 @@ class CommercetoolsCustomObjectClient {
 			logger.error('Error getting coupon limit:', error);
 			throw error;
 		}
+	}
+
+	async checkCouponPriceChange(cartId: string, couponInformation: any): Promise<Coupon[]> {
+		const container = COUPON_INFO_CONTAINER;
+		const key = cartId;
+		try {
+			const existingObject = await this.getCustomObjectByContainerAndKey(container, key);
+			if (!existingObject) {
+				return [];
+			}
+			return this.compareCoupons(existingObject?.value, couponInformation);
+		} catch (error: any) {
+			return [];
+		}
+	}
+
+	private compareCoupons(original: any[], updated: any[]): Coupon[] {
+		const changes: Coupon[] = [];
+		original.forEach(orig => {
+			const updatedItem = updated.find(u => u.couponCode === orig.couponCode);
+			if (updatedItem) {
+				if (
+					orig.discountPrice !== updatedItem.discountPrice ||
+					orig.discountPercentage !== updatedItem.discountPercentage
+				) {
+					changes.push({ code: orig.couponCode, reason: 'CouponPriceChange' });
+				}
+			}
+		});
+		return changes;
 	}
 }
 

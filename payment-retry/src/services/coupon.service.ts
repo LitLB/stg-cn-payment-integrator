@@ -1,12 +1,10 @@
-// cart/src/services/coupon.service.ts
+// cart/src/services/cart.service.ts
 
-import {
-    Cart
-} from '@commercetools/platform-sdk';
+import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { createStandardizedError } from '../utils/error.utils';
 import { talonOneIntegrationAdapter } from '../adapters/talon-one.adapter';
-import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
-import { COUPON_REJECTION_REASONS } from '../interfaces/talon-one.interface';
+import { Cart, Order } from '@commercetools/platform-sdk';
+import { Coupon, ProcessedCouponEffect } from '../interfaces/coupon.interface';
 
 export class CouponService {
     private talonOneCouponAdapter: TalonOneCouponAdapter;
@@ -15,71 +13,82 @@ export class CouponService {
         this.talonOneCouponAdapter = new TalonOneCouponAdapter();
     }
 
-    public async autoRemoveInvalidCouponsAndReturnOnce(ctCart: Cart): Promise<any> {
+    async getCurrentCouponEffects(ctCartId: string): Promise<ProcessedCouponEffect> {
         try {
-            // 1) Gather current coupon codes
-            const couponEffects = await this.talonOneCouponAdapter.getCouponEffectsByCtCartId(
-                ctCart.id,
-                ctCart.lineItems
-            );
-
-            const currentCouponCodes: string[] =
-                couponEffects?.coupons?.acceptedCoupons?.map((c: any) => c.code) ?? [];
-
-            if (currentCouponCodes.length === 0) {
-                // No coupons to re-check
-                return {
-                    permanentlyInvalidRejectedCoupons: [],
-                    updatedCart: ctCart,
-                };
-            }
-
-            // 2) Re-check with Talon.One to see if any have become invalid
-            const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
-                profileId: ctCart.id,
-                ctCartData: ctCart,
-                couponCodes: currentCouponCodes,
-            });
-            const updatedSession = await talonOneIntegrationAdapter.updateCustomerSession(
-                ctCart.id,
-                customerSessionPayload
-            );
-
-            // 3) Process any effects
-            const processedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(
-                updatedSession.effects
-            );
-
-            // 3.1) Identify permanently invalid coupons
-            const permanentlyInvalid = this.findPermanentlyInvalidCoupons(
-                processedCouponEffects
-            );
-            if (permanentlyInvalid.length === 0) {
-                return {
-                    permanentlyInvalidRejectedCoupons: [],
-                    updatedCart: ctCart,
-                };
-            }
-
-            return permanentlyInvalid;
-
+            const customerSession = await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
+            const currentProcessedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(customerSession.effects);
+            return currentProcessedCouponEffects;
         } catch (error: any) {
-            throw createStandardizedError(error, 'autoRemoveInvalidCouponsAndReturnOnce');
+            if (error.status && error.message) {
+                throw error;
+            }
+
+            throw createStandardizedError(error, 'getCurrentCouponEffects');
         }
     }
 
-    private findPermanentlyInvalidCoupons(processedCouponEffects: any) {
-        const permanentlyInvalidReasons = [
-            COUPON_REJECTION_REASONS.COUPON_EXPIRED,
-            COUPON_REJECTION_REASONS.COUPON_LIMIT_REACHED,
-            COUPON_REJECTION_REASONS.COUPON_NOT_FOUND,
-            COUPON_REJECTION_REASONS.COUPON_REJECTED_BY_CONDITION,
-            COUPON_REJECTION_REASONS.PROFILE_LIMIT_REACHED,
-        ];
-        return (
-            processedCouponEffects.rejectedCoupons?.filter((rc: any) =>
-                permanentlyInvalidReasons.includes(rc.reason)
-            ) || []
-        );
+    async getUpdatedCouponEffects(ctCartId: string, ctCartOrOrder: Cart | Order, couponCodes: string[]): Promise<ProcessedCouponEffect> {
+        try {
+            const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
+                profileId: ctCartId,
+                ctCartData: ctCartOrOrder,
+                couponCodes,
+            });
+            const updatedCustomerSession = await talonOneIntegrationAdapter.updateCustomerSession(
+                ctCartId,
+                customerSessionPayload
+            );
+            const updatedProcessedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(updatedCustomerSession.effects);
+
+            return updatedProcessedCouponEffects;
+        } catch (error: any) {
+            if (error.status && error.message) {
+                throw error;
+            }
+
+            throw createStandardizedError(error, 'getUpdatedCouponEffects');
+        }
+    }
+
+    detectCouponPriceChanges = (
+        current: ProcessedCouponEffect,
+        updated: ProcessedCouponEffect
+    ): Coupon[] => {
+        const currentAcceptedCoupons = current.iCoupons.coupons.acceptedCoupons;
+        const updatedAcceptedCoupons = updated.iCoupons.coupons.acceptedCoupons;
+
+        const changedCoupons: Coupon[] = [];
+        for (const currentAcceptedCoupon of currentAcceptedCoupons) {
+            for (const updatedAcceptedCoupon of updatedAcceptedCoupons) {
+                if (currentAcceptedCoupon.code === updatedAcceptedCoupon.code) {
+                    if (currentAcceptedCoupon.customEffect?.discount_price !== updatedAcceptedCoupon.customEffect?.discount_price
+                        || currentAcceptedCoupon.customEffect?.discount_percentage !== updatedAcceptedCoupon.customEffect?.discount_percentage
+                    ) {
+                        changedCoupons.push({...updatedAcceptedCoupon, reason: "CouponPriceChange"});
+                    }
+                }
+            }
+        }
+
+        return changedCoupons;
+    }
+
+    public checkCouponPriceChangeExistsByCtOrder = async (ctOrder: Order): Promise<void> => {
+        const ctCartId = ctOrder.cart?.id;
+        if (!ctCartId) {
+            throw new Error('ctCartId invalid');
+        }
+
+        const currentCouponEffects = await this.getCurrentCouponEffects(ctCartId);
+        const updateCustomerSession = await this.getUpdatedCouponEffects(ctCartId, ctOrder, currentCouponEffects.couponCodes);
+        const changedCoupons = this.detectCouponPriceChanges(currentCouponEffects, updateCustomerSession);
+        if (changedCoupons.length > 0) {
+            throw {
+                statusCode: 400,
+                statusMessage: 'Some coupons experienced a price change during processing.',
+                errorCode: 'COUPON_VALIDATE_FAILED',
+                data: changedCoupons,
+            };
+        }
     }
 }
