@@ -1,7 +1,5 @@
 import _ from 'lodash';
 import { logger } from '../utils/logger.utils';
-import CommercetoolsMeOrderClient from '../adapters/me/ct-me-order-client';
-import { createStandardizedError } from '../utils/error.utils';
 import { talonOneEffectConverter } from '../adapters/talon-one-effect-converter';
 import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
@@ -19,10 +17,7 @@ import { IPaymentInfo } from '../interfaces/order-additional.interface';
 import { ORDER_ADDITIONAL_INFO } from '../constants/ct.constant';
 import { PAYMENT_STATES } from '../constants/payment.constant';
 import { commercetoolsOrderClient } from '../adapters/ct-order-client';
-import { HTTP_STATUSES } from '../constants/http.constant';
-import CommercetoolsMeCartClient from '../adapters/me/ct-me-cart-client';
 import { Order } from '@commercetools/platform-sdk';
-import { talonOneIntegrationAdapter } from '../adapters/talon-one.adapter';
 import { CouponService } from './coupon.service';
 
 interface ShippingAddress {
@@ -73,7 +68,7 @@ export class PaymentService {
   private blacklistService: BlacklistService;
   private talonOneEffectConverter: typeof talonOneEffectConverter;
   private couponService: CouponService;
-  
+
   constructor() {
     this.talonOneCouponAdapter = new TalonOneCouponAdapter();
     this.talonOneEffectConverter = talonOneEffectConverter;
@@ -177,55 +172,82 @@ export class PaymentService {
     return true;
   }
 
-  private validateSecondaryProduct(selectedLineItems: any[], selectedlineItemWithCampaignBenefits: any[]) {
-    const mainProductLineItems = selectedLineItems.filter((selectedLineItem: any) => selectedLineItem?.custom?.fields?.productType === 'main_product')
+  private validateSecondaryProduct(
+    selectedLineItems: any[],
+    selectedlineItemWithCampaignBenefits: any[]
+  ) {
+    const mainProductLineItems = selectedLineItems.filter(
+      (selectedLineItem: any) =>
+        selectedLineItem?.custom?.fields?.productType === 'main_product'
+    );
 
-    let validateObject = mainProductLineItems.reduce((acc: any, mainProductLineItem: any) => {
-        const sku = mainProductLineItem.variant.sku
-        const productType = mainProductLineItem?.custom?.fields?.productType
-        const productGroup = mainProductLineItem?.custom?.fields?.productGroup
+    let validateObject = mainProductLineItems.reduce(
+      (acc: any, mainProductLineItem: any) => {
+        const sku = mainProductLineItem.variant.sku;
+        const productType = mainProductLineItem?.custom?.fields?.productType;
+        const productGroup = mainProductLineItem?.custom?.fields?.productGroup;
 
-        const selectedlineItemWithCampaignBenefit = selectedlineItemWithCampaignBenefits.find((item: any) => {
-            return item.variant.sku === sku &&
-                item.custom.fields.productType === productType &&
-                item.custom.fields.productGroup === productGroup
-        })
+        const selectedlineItemWithCampaignBenefit =
+          selectedlineItemWithCampaignBenefits.find((item: any) => {
+            return (
+              item.variant.sku === sku &&
+              item.custom.fields.productType === productType &&
+              item.custom.fields.productGroup === productGroup
+            );
+          });
 
-        const { availableBenefits } = selectedlineItemWithCampaignBenefit
-        const groupMap = availableBenefits?.reduce(((acc: any, availableBenefit: any) => {
-            const { promotionSetCode, maxReceive, group, benefitType, maxItem } = availableBenefit
+        const { availableBenefits } = selectedlineItemWithCampaignBenefit;
+        const groupMap = availableBenefits?.reduce(
+          (acc: any, availableBenefit: any) => {
+            const {
+              promotionSetCode,
+              maxReceive,
+              group,
+              benefitType,
+              maxItem,
+            } = availableBenefit;
 
             if (!acc?.[promotionSetCode]) {
-                acc[promotionSetCode] = {
-                    remainingMaxReceive: maxReceive,
-                    remainingMaxItem: {}
-                }
+              acc[promotionSetCode] = {
+                remainingMaxReceive: maxReceive,
+                remainingMaxItem: {},
+              };
             }
 
             acc[promotionSetCode].remainingMaxItem = {
-                ...acc[promotionSetCode].remainingMaxItem,
-                [benefitType]: {
-                    ...acc[promotionSetCode].remainingMaxItem[benefitType],
-                    [group]: maxItem
-                }
-            }
+              ...acc[promotionSetCode].remainingMaxItem,
+              [benefitType]: {
+                ...acc[promotionSetCode].remainingMaxItem[benefitType],
+                [group]: maxItem,
+              },
+            };
 
-            return acc
-        }), {})
+            return acc;
+          },
+          {}
+        );
 
-        acc[productGroup] = groupMap
+        acc[productGroup] = groupMap;
 
-        return acc
-    }, {});
+        return acc;
+      },
+      {}
+    );
 
+    const freeGiftLineItems = selectedLineItems.filter(
+      (selectedLineItem: any) =>
+        selectedLineItem?.custom?.fields?.productType === 'free_gift'
+    );
 
-    const freeGiftLineItems = selectedLineItems.filter((selectedLineItem: any) => selectedLineItem?.custom?.fields?.productType === 'free_gift')
+    const addOnLineItems = selectedLineItems.filter(
+      (selectedLineItem: any) =>
+        selectedLineItem?.custom?.fields?.productType === 'add_on'
+    );
 
-    const addOnLineItems = selectedLineItems.filter((selectedLineItem: any) => selectedLineItem?.custom?.fields?.productType === 'add_on')
+    const secondaryLineItems = [...freeGiftLineItems, ...addOnLineItems];
 
-    const secondaryLineItems = [...freeGiftLineItems, ...addOnLineItems]
-
-    validateObject = secondaryLineItems.reduce((acc: any, addOnLineItem: any) => {
+    validateObject = secondaryLineItems.reduce(
+      (acc: any, addOnLineItem: any) => {
         const quantity = addOnLineItem.quantity;
         const productGroup = addOnLineItem?.custom?.fields?.productGroup;
         const productType = addOnLineItem?.custom?.fields?.productType;
@@ -234,49 +256,53 @@ export class PaymentService {
         let privilege = addOnLineItem?.custom?.fields?.privilege;
         privilege = privilege ? JSON.parse(privilege) : null;
 
-        const productTypeText = productType === 'add_on' ? 'add-on' : 'free gift';
+        const productTypeText =
+          productType === 'add_on' ? 'add-on' : 'free gift';
 
-        const benefitGroup = productType === 'add_on' ? addOnGroup : freeGiftGroup;
+        const benefitGroup =
+          productType === 'add_on' ? addOnGroup : freeGiftGroup;
 
         if (!privilege) {
-            throw new Error(`Invalid ${productTypeText} product`);
+          throw new Error(`Invalid ${productTypeText} product`);
         }
 
-        const groupMap = acc[productGroup]
+        const groupMap = acc[productGroup];
 
         if (!groupMap) {
-            throw new Error(`Invalid ${productTypeText} product`);
+          throw new Error(`Invalid ${productTypeText} product`);
         }
 
-        const { promotionSetCode } = privilege
-        const limit = groupMap[promotionSetCode]
+        const { promotionSetCode } = privilege;
+        const limit = groupMap[promotionSetCode];
 
         if (!limit) {
-            throw new Error(`Invalid ${productTypeText} product`);
+          throw new Error(`Invalid ${productTypeText} product`);
         }
 
-        const { remainingMaxReceive, remainingMaxItem } = limit
+        const { remainingMaxReceive, remainingMaxItem } = limit;
 
         if (!remainingMaxItem[productType]) {
-            throw new Error(`Invalid ${productTypeText} product`);
-
+          throw new Error(`Invalid ${productTypeText} product`);
         }
 
         acc[productGroup] = {
-            ...acc[productGroup],
-            [promotionSetCode]: {
-                remainingMaxReceive: remainingMaxReceive - quantity,
-                remainingMaxItem: {
-                    ...remainingMaxItem,
-                    [productType]: {
-                        ...remainingMaxItem[productType],
-                        [benefitGroup]: remainingMaxItem[productType][benefitGroup] - quantity,
-                    }
-                }
-            }
-        }
+          ...acc[productGroup],
+          [promotionSetCode]: {
+            remainingMaxReceive: remainingMaxReceive - quantity,
+            remainingMaxItem: {
+              ...remainingMaxItem,
+              [productType]: {
+                ...remainingMaxItem[productType],
+                [benefitGroup]:
+                  remainingMaxItem[productType][benefitGroup] - quantity,
+              },
+            },
+          },
+        };
         return acc;
-    }, validateObject);
+      },
+      validateObject
+    );
 
     //! {
     //!     1: {
@@ -290,42 +316,47 @@ export class PaymentService {
     //!     }
     //! }
     // Loop through the product groups
-    Object.entries(validateObject as Record<string, any>).forEach(([productGroup, groupLimits]) => {
+    Object.entries(validateObject as Record<string, any>).forEach(
+      ([productGroup, groupLimits]) => {
         // Loop through the next level (e.g., xx1234)
-        Object.entries(groupLimits as Record<string, any>).forEach(([levelKey, limits]) => {
+        Object.entries(groupLimits as Record<string, any>).forEach(
+          ([levelKey, limits]) => {
             const { remainingMaxReceive, remainingMaxItem } = limits;
 
             // Check the remainingMaxReceive for this level
             if (remainingMaxReceive < 0) {
-                throw new Error(`Total add-on reach limit for product group "${productGroup}"`);
+              throw new Error(
+                `Total add-on reach limit for product group "${productGroup}"`
+              );
             }
 
             // Check remainingMaxItem for this level
-            Object.entries(remainingMaxItem as Record<string, any>).forEach(([benefitType, groupMaxItem]) => {
-
-                const productTypeText = benefitType === 'add_on' ? 'add-on' : 'free gift';
+            Object.entries(remainingMaxItem as Record<string, any>).forEach(
+              ([benefitType, groupMaxItem]) => {
+                const productTypeText =
+                  benefitType === 'add_on' ? 'add-on' : 'free gift';
 
                 Object.entries(groupMaxItem as Record<string, number>).forEach(
-                    ([group, maxItem]) => {
-                        if (maxItem < 0) {
-                            throw new Error(
-                                `Total ${productTypeText} group "${group}" reach limit for product group "${productGroup}"`
-                            );
-                            return
-                        }
+                  ([group, maxItem]) => {
+                    if (maxItem < 0) {
+                      throw new Error(
+                        `Total ${productTypeText} group "${group}" reach limit for product group "${productGroup}"`
+                      );
+                      return;
                     }
-                )
-            });
-        });
-    });
+                  }
+                );
+              }
+            );
+          }
+        );
+      }
+    );
 
     return true;
-}
+  }
 
-  public getCtOrderById = async (
-    accessToken: string,
-    id: string
-  ): Promise<any> => {
+  public getCtOrderById = async (id: string): Promise<any> => {
     if (!id) {
       throw {
         statusCode: 400,
@@ -594,7 +625,7 @@ export class PaymentService {
 
       const orderId = id;
       const { payment } = payload;
-      const ctOrder = await this.getCtOrderById(accessToken, orderId);
+      const ctOrder = await this.getCtOrderById(orderId);
 
       logger.info(
         `Retry payment order ${id}: ${JSON.stringify({ ctOrder, payment })}`
@@ -623,8 +654,7 @@ export class PaymentService {
 
         //STEP #4 - Validate Coupon
         if (validateList.includes('COUPON')) {
-          await this.validateCoupon(ctOrder);
-          await this.couponService.checkCouponPriceChangeExistsByCtOrder(ctOrder);
+          await this.validateCouponValidity(ctOrder);
         }
 
         logger.info(`End retry payment process: ${id}`);
@@ -658,48 +688,28 @@ export class PaymentService {
     return paymentInfoRetry;
   };
 
-  private validateCoupon = async (ctOrder: any): Promise<any> => {
+  private validateCouponValidity = async (ctOrder: Order): Promise<any> => {
+    const ctCartId = ctOrder.cart?.id;
+    if (!ctCartId) {
+      throw new Error('ctCartId invalid');
+    }
+
+    const couponsInfomation =
+      (ctOrder.custom?.fields?.couponsInfomation?.obj?.value as any[]) || [];
+    const currentCouponEffects =
+      await this.couponService.getCurrentCouponEffects(ctCartId);
+    const updatedCouponEffects =
+      await this.couponService.getUpdatedCouponEffects(
+        ctCartId,
+        ctOrder,
+        currentCouponEffects.couponCodes
+      );
+
     try {
-      const ctCartId = ctOrder.cart?.id;
-      if (!ctCartId) {
-        throw new Error('ctCartId invalid');
-      }
-
-      // 1) Get Customer Session by CT Cart ID
-      const customerSession =
-        await talonOneIntegrationAdapter.getCustomerSession(ctCartId);
-      const processCouponEffectsV1 =
-        this.talonOneCouponAdapter.processCouponEffects(
-          customerSession.effects
-        );
-      const couponCodes = [];
-      for (const acceptedCoupon of processCouponEffectsV1.acceptedCoupons) {
-        couponCodes.push(acceptedCoupon.code);
-      }
-      for (const rejectedCoupon of processCouponEffectsV1.rejectedCoupons) {
-        couponCodes.push(rejectedCoupon.code);
-      }
-
-      // 2) Update Cart Data with ***CouponCodes***
-      const customerSessionPayload =
-        talonOneIntegrationAdapter.buildCustomerSessionPayload({
-          profileId: ctCartId,
-          ctCartData: ctOrder,
-          couponCodes,
-        });
-      const updatedCustomerSession =
-        await talonOneIntegrationAdapter.updateCustomerSession(
-          ctCartId,
-          customerSessionPayload
-        );
-      const processCouponEffectsV2 =
-        this.talonOneCouponAdapter.processCouponEffects(
-          updatedCustomerSession.effects
-        );
-      if (processCouponEffectsV2.rejectedCoupons.length > 0) {
+      if (updatedCouponEffects.rejectedCoupons.length > 0) {
         throw {
           statusCode: 500,
-          statusMessage: processCouponEffectsV2.rejectedCoupons
+          statusMessage: updatedCouponEffects.rejectedCoupons,
         };
       }
       logger.info(`Coupon validation passed`);
@@ -712,6 +722,20 @@ export class PaymentService {
           error.message ||
           EXCEPTION_MESSAGES.BAD_REQUEST,
         errorCode: 'COUPON_VALIDATE_FAILED',
+      };
+    }
+
+    const changedCoupons =
+      this.couponService.detectCouponsWithCouponsInfomationAndUpdatedCustomerSession(
+        couponsInfomation,
+        updatedCouponEffects
+      );
+    if (changedCoupons.length > 0) {
+      throw {
+        statusCode: 400,
+        statusMessage: changedCoupons,
+        errorCode: 'COUPON_VALIDATE_FAILED',
+        data: changedCoupons,
       };
     }
   };

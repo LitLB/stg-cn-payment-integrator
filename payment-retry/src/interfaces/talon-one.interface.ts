@@ -2,6 +2,12 @@
 
 import { ProductType } from "../types/share.types";
 
+export enum CUSTOMER_SESSION_STATES {
+  OPEN = 'open',
+  CLOSED = 'closed',
+  CANCELLED = 'cancelled',
+}
+
 type State = 'open' | 'closed' | 'cancelled' | 'partially_returned';
 
 interface ICustomerSessionAttributes {

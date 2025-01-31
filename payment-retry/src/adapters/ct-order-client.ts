@@ -25,7 +25,11 @@ class CommercetoolsOrderClient {
 				.withProjectKey({ projectKey: this.projectKey })
 				.orders()
 				.withId({ ID: orderId })
-				.get()
+				.get({
+					queryArgs: {
+						expand: 'custom.fields.couponsInfomation',
+					},
+				})
 				.execute();
 
 			return response.body;
@@ -42,7 +46,7 @@ class CommercetoolsOrderClient {
 				.orders()
 				.withId({ ID: orderId })
 				.get({
-					queryArgs: {expand},
+					queryArgs: { expand },
 				})
 				.execute();
 
@@ -52,7 +56,7 @@ class CommercetoolsOrderClient {
 			return null;
 		}
 	}
-	
+
 	public async updateOrder(orderId: string, data: any): Promise<Order | null> {
 		try {
 			const { body } = await this.apiRoot
@@ -61,7 +65,7 @@ class CommercetoolsOrderClient {
 				.withId({ ID: orderId })
 				.post({ body: data })
 				.execute()
-	
+
 			return body
 		} catch (error: any) {
 			logger.error(`Update order ID ${orderId} ${error}`)
@@ -77,7 +81,7 @@ class CommercetoolsOrderClient {
 				.customObjects()
 				.post({ body: customObjectDraft })
 				.execute()
-	
+
 			return body;
 		} catch (error: any) {
 			logger.error(`Update CustomObject ${JSON.stringify(customObjectDraft)} ${error}`)
@@ -97,7 +101,7 @@ class CommercetoolsOrderClient {
 				})
 				.get()
 				.execute()
-	
+
 			return body;
 		} catch (error: any) {
 			logger.warn(`Get custom object by container ${container} and key ${key} ${error}`)

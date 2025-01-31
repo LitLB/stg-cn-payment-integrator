@@ -1,5 +1,7 @@
 import * as talonOne from "talon_one";
 import { readConfiguration } from "../utils/config.utils";
+import { IntegrationCustomerSessionResponse } from "talon_one";
+import { createStandardizedError } from "../utils/error.utils";
 
 class TalonOneIntegrationAdapter {
 	private readonly integrationApi: talonOne.IntegrationApi;
@@ -15,6 +17,23 @@ class TalonOneIntegrationAdapter {
 	// ! Used to retrieve only closed customer sessions because the response is a snapshot effect.
 	getCustomerSession(customerSessionId: string) {
 		return this.integrationApi.getCustomerSession(customerSessionId);
+	}
+
+	/**
+	 * Retrieves a customer session by its ID.
+	 * Returns the customer session if found, otherwise returns null.
+	 * @param customerSessionId - The ID of the customer session to retrieve.
+	 * @returns A Promise that resolves to the CustomerSession or null.
+	 */
+	async getCustomerSessionById(customerSessionId: string): Promise<any | void> {
+		try {
+			return await this.integrationApi.getCustomerSession(customerSessionId);
+		} catch (error: any) {
+			throw createStandardizedError({
+				statusCode: 400,
+				statusMessage: `Customer Session ID: ${customerSessionId} invalid.`,
+			}, 'TalonOneIntegrationAdapter.getCustomerSessionById');
+		}
 	}
 
 	async getActiveCustomerSession(ctCart: any) {
