@@ -116,7 +116,6 @@ class TalonOneEffectConverter {
 			other_payment: otherPayment,
 			promotion_set: promotionSet,
 			promotion_product: promotionProduct,
-			promotion_product_param: promotionProductParam,
 			promotion_product_other_payment: promotionProductOtherPayment,
 			promotion_product_group: promotionProductGroup,
 			promotion_product_group_other_payment: promotionProductGroupOtherPayment,
@@ -125,6 +124,8 @@ class TalonOneEffectConverter {
 			productPromotionDetailOtherPayment,
 			product_promotion_detail_item: productPromotionDetailItem,
 		} = effect.props.payload;
+
+		const { promotion_product_param: promotionProductParam } = effect.props.payload;
 
 		campaign = campaign ? JSON.parse(campaign) : null;
 		campaignVerifyKey = campaignVerifyKey
@@ -136,11 +137,9 @@ class TalonOneEffectConverter {
 		promotionSet = promotionSet ? JSON.parse(promotionSet) : null;
 
 		promotionProduct = promotionProduct ? JSON.parse(promotionProduct) : null;
-		promotionProductOtherPayment = promotionProductOtherPayment
-			? JSON.parse(promotionProductOtherPayment)
-			: null;
+		promotionProductOtherPayment = promotionProductOtherPayment ? JSON.parse(promotionProductOtherPayment) : null;
 
-		const promotionProducts = promotionProduct?.map(
+		const promotionProducts = (promotionProduct ?? [])?.map(
 			(eachPromotionProduct: any) => {
 				const { tsm_promotion_product__product_code } = eachPromotionProduct;
 				const otherPayments =
@@ -203,7 +202,7 @@ class TalonOneEffectConverter {
 			? JSON.parse(productPromotionDetail)
 			: null;
 
-		const productPromotionDetails = productPromotionDetail?.map(
+		const productPromotionDetails = (productPromotionDetail ?? [])?.map(
 			(eachProductPromotionDetail: any) => {
 				const groupCode =
 					eachProductPromotionDetail.tsm_promotion_detail__group_code;
@@ -516,11 +515,9 @@ class TalonOneEffectConverter {
 				haveOtp,
 				forcePromotion,
 			}
-			// TODO
 			const newOtherPayments = otherPayments.map((otherPayment: any) => {
 				const {
 					tsm_promotion_set__code: promotionSetCode,
-					// tsm_promotion_product_group_other_payment__type: type,
 					tsm_promotion_product_other_payment__group_code: productCode,
 					tsm_promotion_product_other_payment__promotion_set_code: otherPaymentPromotionSetCode,
 					tsm_promotion_product_other_payment__other_payment_type_code: otherPaymentCode,
@@ -764,86 +761,6 @@ class TalonOneEffectConverter {
 		return wrappedBenefits;
 	}
 
-	async wrapCTContext(benefits: any[]) {
-		// get skus from benefits
-
-		const allSkus = benefits.flatMap((benefit) =>
-			benefit.addOnProductSkus.map((product: any) => product.sku)
-		);
-
-		let products = [];
-		if (allSkus.length) {
-			const result = await this.ctProductClient.getProductsBySkus(allSkus);
-			products = result?.body?.results;
-		}
-
-		let skuMapProductId: any = {};
-		const productMap: any = {};
-
-		products.forEach((product: any) => {
-			const { id: productId, masterVariant, variants } = product;
-			const allVariants = [masterVariant, ...variants];
-
-			skuMapProductId = allVariants.reduce((acc: any, variant: any) => {
-				const sku = variant.sku;
-
-				acc[sku] = productId;
-
-				return acc;
-			}, skuMapProductId);
-
-			productMap[productId] = {
-				product,
-				allVariants,
-			};
-		});
-
-		const wrappedBenefits = benefits.map((benefit: any) => {
-			const { addOnProductSkus, ...benefitDetail } = benefit;
-			const addOnProductMap = addOnProductSkus
-				.map((product: any) => product.sku)
-				.reduce((acc: any, sku: any) => {
-					const productId = skuMapProductId[sku]
-					if (!productId) {
-						return acc;
-					}
-					if (!acc?.[productId]) {
-						acc[productId] = [];
-					}
-
-					acc[skuMapProductId[sku]].push(sku);
-
-					return acc;
-				}, {});
-
-			const addOnProducts = [];
-			for (const [productId, skus] of Object.entries(
-				addOnProductMap as Record<string, any[]>
-			)) {
-				const { product, allVariants } = productMap[productId];
-				const { masterVariant, variants, ...productDetail } = product;
-				const matchedVariants = allVariants.filter((variant: any) =>
-					skus.includes(variant.sku)
-				);
-				addOnProducts.push({
-					...productDetail,
-					variants: matchedVariants,
-				});
-			}
-
-			const { discountBaht, specialPrice } = benefitDetail
-
-			return {
-				...benefitDetail,
-				discountBaht: this.bahtToStang(discountBaht),
-				specialPrice: this.bahtToStang(specialPrice),
-				addOnProducts,
-			};
-		});
-
-		return wrappedBenefits;
-	}
-
 	async validate(ctCart: any, changes: any, action?: any) {
 		const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
 			ctCartData: ctCart,
@@ -968,7 +885,19 @@ class TalonOneEffectConverter {
 		return customerSession
 	}
 
-	attachMainProductBenefits(lineItems: any[], productGroupBenefits: any[], productBenefits: any[]) {
+	attachMainProductBenefits({
+		lineItems,
+		productGroupBenefits,
+		productBenefits,
+		campaignDiscounts,
+		campaignOtherPayments
+	}: {
+		lineItems: any[];
+		productGroupBenefits: any[];
+		productBenefits: any[];
+		campaignDiscounts: any[];
+		campaignOtherPayments: any[]
+	}) {
 		const newLineItems = [...lineItems].map((newLineItem: any) => {
 			const { variant, custom } = newLineItem
 			const sku = variant.sku
@@ -1119,6 +1048,73 @@ class TalonOneEffectConverter {
 				}
 			}
 
+			const campaignDiscount = campaignDiscounts.find((campaignDiscount: any) => {
+				return campaignDiscount.sku === sku &&
+					campaignDiscount.productType === productType &&
+					campaignDiscount.productGroup === productGroup
+			})
+
+			if (campaignDiscount) {
+				const { 
+					benefitType,
+					productType,
+					source,
+					campaignCode,
+					campaignName,
+					discountCode,
+					discountBaht
+				} = campaignDiscount
+				privilege = {
+					...(privilege ? { ...privilege } : {}),
+					discountCode
+				}
+
+				if (discountBaht > 0) {
+					discounts.push({
+						benefitType,
+						productType,
+						source,
+						campaignCode,
+						campaignName,
+						discountCode,
+						discountBaht
+					})
+				}
+			}
+
+			const campaignOtherPayment = campaignOtherPayments.find((campaignOtherPayment: any) => {
+				return campaignOtherPayment.sku === sku &&
+					campaignOtherPayment.productType === productType &&
+					campaignOtherPayment.productGroup === productGroup
+			})
+
+			if (campaignOtherPayment) {
+				const {
+					benefitType,
+					productType,
+					source,
+					campaignCode,
+					campaignName,
+					otherPaymentCode,
+					otherPaymentAmt
+				} = campaignOtherPayment
+
+				privilege = {
+					...(privilege ? { ...privilege } : {}),
+					otherPaymentCode
+				}
+
+				otherPayments.push({
+					benefitType,
+					productType,
+					source,
+					campaignCode,
+					campaignName,
+					otherPaymentCode,
+					otherPaymentAmt
+				})
+			}
+
 			return {
 				...newLineItem,
 				privilege,
@@ -1177,13 +1173,21 @@ class TalonOneEffectConverter {
 							0
 						);
 
-						const newFreeGiftProducts = freeGiftProducts.map((freeGiftProduct: any) => ({
-							...freeGiftProduct,
-							variants: freeGiftProduct.variants.map((variant: any) => ({
+						const newFreeGiftProducts = freeGiftProducts.map((freeGiftProduct: any) => {
+							const variants = freeGiftProduct.variants.map((variant: any) => ({
 								...variant,
 								totalSelectedItem: freeGiftItemsMapQuantity?.[lineItemProductGroup]?.[freeGiftGroup]?.[variant.sku] || 0,
-							})),
-						}));
+							}))
+
+							const totalSelectedItem = variants.reduce((acc:any, current: any) => {
+								return acc + current.totalSelectedItem
+							}, 0)
+							return {
+								...freeGiftProduct,
+								variants,
+								totalSelectedItem
+							}
+						});
 
 						return {
 							...wrappedBenefit,
@@ -1321,13 +1325,20 @@ class TalonOneEffectConverter {
 							0
 						);
 
-						const newAddOnProducts = addOnProducts.map((addOnProduct: any) => ({
-							...addOnProduct,
-							variants: addOnProduct.variants.map((variant: any) => ({
+						const newAddOnProducts = addOnProducts.map((addOnProduct: any) => {
+							const variants = addOnProduct.variants.map((variant: any) => ({
 								...variant,
 								totalSelectedItem: addOnItemsMapQuantity?.[lineItemProductGroup]?.[addOnGroup]?.[variant.sku] || 0,
-							})),
-						}));
+							}))
+							const totalSelectedItem = variants.reduce((acc:any, current: any) => {
+								return acc + current.totalSelectedItem
+							}, 0)
+							return {
+								...addOnProduct,
+								variants,
+								totalSelectedItem
+							}
+						});
 
 						// TODO: Condition need to have product group as well
 						return {
@@ -1429,6 +1440,9 @@ class TalonOneEffectConverter {
 
 		const productBenefits = benefits.map((item: any) => item.productBenefits).flat()
 
+		const campaignDiscounts = benefits.filter((item: any) => item.campaignDiscount).map((item: any) => item.campaignDiscount)
+		const campaignOtherPayments = benefits.filter((item: any) => item.campaignDiscount).map((item: any) => item.campaignOtherPayment)
+
 		return {
 			freeGiftBenefits: wrappedFreeGiftbenefits,
 			addOnbenefits: wrappedAddOnbenefits,
@@ -1454,15 +1468,31 @@ class TalonOneEffectConverter {
 			addOnbenefits: wrappedAddOnbenefits,
 			productGroupBenefits,
 			productBenefits
+			productBenefits,
+			campaignDiscounts,
+			campaignOtherPayments
 		}
 	}
 
 	async getCtLineItemWithCampaignBenefits(ctCart: any) {
-		const { freeGiftBenefits, addOnbenefits, productGroupBenefits, productBenefits } = await this.getBenefitByCtCart(ctCart)
+		const {
+			freeGiftBenefits, 
+			addOnbenefits, 
+			productGroupBenefits, 
+			productBenefits,
+			campaignDiscounts,
+			campaignOtherPayments
+		} = await this.getBenefitByCtCart(ctCart)
 
 		let { lineItems } = ctCart
 
-		lineItems = this.attachMainProductBenefits(lineItems, productGroupBenefits, productBenefits)
+		lineItems = this.attachMainProductBenefits({
+			lineItems,
+			productGroupBenefits,
+			productBenefits,
+			campaignDiscounts,
+			campaignOtherPayments
+		})
 		lineItems = this.attachFreeGiftBenefits(lineItems, freeGiftBenefits)
 		lineItems = this.attachAddOnBenefits(lineItems, addOnbenefits)
 
@@ -1470,20 +1500,6 @@ class TalonOneEffectConverter {
 		return lineItems;
 	}
 
-	async getCustomerSessionWithConvertedEffectsById(ctCart: any) {
-		const customerSession = await talonOneIntegrationAdapter.getActiveCustomerSession(ctCart)
-		const { customerSession: customerSessionInfo, effects } = customerSession;
-		const { cartItems } = customerSessionInfo
-		const distintEffects = this.groupEffect(effects);
-		const filteredEffects = this.filter(distintEffects);
-		const convertedEffects = filteredEffects.map((filteredEffect: any) => this.convert(filteredEffect, cartItems));
-		return {
-			customerSession: {
-				...customerSessionInfo,
-				effects: convertedEffects,
-			},
-		};
-	}
 }
 
 export const talonOneEffectConverter = new TalonOneEffectConverter();
