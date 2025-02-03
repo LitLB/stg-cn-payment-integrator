@@ -66,12 +66,10 @@ const retrySchema = Joi.object({
 export class PaymentService {
   private talonOneCouponAdapter: TalonOneCouponAdapter;
   private blacklistService: BlacklistService;
-  private talonOneEffectConverter: typeof talonOneEffectConverter;
   private couponService: CouponService;
 
   constructor() {
     this.talonOneCouponAdapter = new TalonOneCouponAdapter();
-    this.talonOneEffectConverter = talonOneEffectConverter;
     this.blacklistService = new BlacklistService();
     this.couponService = new CouponService();
   }
@@ -381,45 +379,7 @@ export class PaymentService {
         fields: string[],
         data: Record<string, any>
       ): string[] => fields.filter((field) => !data?.[field]);
-
-      const missingFields = validateFields(
-        ['journey', 'email', 'deliveryContactNumber', 'deliveryContactName'],
-        ctOrder
-      );
-
-      if (missingFields.length > 0) {
-        return {
-          status: false,
-          statusCode: 400,
-          statusMessage: `${missingFields.join(', ')} is require`,
-        };
-      }
-
-      if (ctOrder.shippingAddress) {
-        const missingShippingFields = validateFields(
-          [
-            'firstName',
-            'lastName',
-            'phnoe',
-            'email',
-            'city',
-            'postcode',
-            'subDistrict',
-            'district',
-          ],
-          ctOrder.shippingAddress
-        );
-
-        if (missingShippingFields.length > 0) {
-          return {
-            status: false,
-            statusCode: 400,
-            statusMessage: `${missingShippingFields.join(
-              ', '
-            )} of shippingAddress is require`,
-          };
-        }
-      }
+  
 
       if (ctOrder.paymentCreditCardNumber) {
         const missingPaymentCreditCardNumberFields = validateFields(

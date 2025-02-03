@@ -2,10 +2,13 @@ import {
     DynamoDBClient, 
     GetItemCommand, 
     GetItemCommandInput, 
+    PutItemCommand, 
+    PutItemCommandInput, 
     QueryCommand,
     ScanCommand } from "@aws-sdk/client-dynamodb";
 import { marshall, unmarshall } from "@aws-sdk/util-dynamodb";
 import { readConfiguration } from '../utils/config.utils';
+import { logger } from "../utils/logger.utils";
 
 export interface ScanCommandInput {
     tableName: string;
@@ -100,6 +103,22 @@ export class dynamoDB {
             return response
         } catch (err) {
             return null
+        }
+    }
+
+    public async insertData(tableName: string, item: Record<string, any>): Promise<void> {
+        const params: PutItemCommandInput = {
+            TableName: tableName,
+            Item: marshall(item),
+        };
+
+        try {
+            const command = new PutItemCommand(params);
+            await this.dynamoDBClient.send(command);
+            logger.info(`Successfully inserted item into ${tableName}`);
+        } catch (error) {
+            logger.error(`Failed to insert item into ${tableName}`, error);
+            throw error;
         }
     }
 }

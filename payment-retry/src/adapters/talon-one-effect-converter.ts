@@ -89,7 +89,7 @@ class TalonOneEffectConverter {
 	}
 
 	checkPlaceholderContainsValue(value: any) {
-		return value !== null && value !== undefined && value !== 'null';
+		return value !== '' && value !== null && value !== undefined && value !== 'null';
 	}
 
 	filter(effects: any[]) {
@@ -260,11 +260,16 @@ class TalonOneEffectConverter {
 			cartItemPosition,
 			cartItemSubPosition,
 			campaignCode,
+			campaign,
 			promotionSetCode,
 			promotionSet,
 			productPromotionDetails,
 			promotionProducts,
 			promotionProductGroups,
+			discountCode,
+			otherPaymentCode,
+			discount,
+			otherPayment,
 		} = convertedEffect;
 
 
@@ -277,15 +282,82 @@ class TalonOneEffectConverter {
 			promotionSetProposition = promotionSet.tsm_promotion_set__proposition_code
 		}
 
+		const campaignName = campaign?.campaign__name || ''
+
+
+		const freeGiftPromotions =
+			productPromotionDetails?.filter((productPromotionDetail: any) => {
+				return [PromotionDetailType.FREE_GIFT].includes(
+					+productPromotionDetail?.detail?.tsm_promotion_detail__promotion_type
+				);
+			}) || [];
+
+		const freeGiftBenefits = freeGiftPromotions?.map((freeGiftPromotion: any) => {
+			const { detail, items, otherPayments } = freeGiftPromotion;
+
+			const {
+				tsm_promotion_detail__promotion_type: promotionType,
+				tsm_promotion_detail__max_items: maxItem,
+				tsm_promotion_detail__group_code: group,
+				tsm_promotion_detail__discount_baht: discountBaht,
+				tsm_promotion_detail__discount_percent: discountPercent,
+				tsm_promotion_detail__special_price: specialPrice,
+				tsm_promotion_detail__force_promotion: isForcePromotion,
+			} = detail;
+
+			const freeGiftProductSkus = items.map((item: any) => {
+				const {
+					tsm_promotion_detail_item__product_code: sku,
+					tsm_promotion_detail_item__type: type,
+				} = item;
+				return {
+					sku,
+					type,
+				};
+			});
+
+			const subsidies =
+				otherPayments?.map((otherPayment: any) => {
+					const {
+						tsm_promotion_detail_other_payment__other_payment_type_code:
+						otherPaymentCode,
+						tsm_promotion_detail_other_payment__other_payment_amt:
+						otherPaymentAmount,
+					} = otherPayment;
+					return {
+						otherPaymentCode,
+						otherPaymentAmount,
+					};
+				}) || [];
+
+			return {
+				sku,
+				productGroup,
+				productType,
+				cartItemPosition,
+				cartItemSubPosition,
+				benefitType: 'free_gift',
+				campaignCode,
+				campaignName,
+				promotionSetCode,
+				promotionSetProposition,
+				promotionType,
+				maxReceive,
+				maxItem,
+				group,
+				freeGiftProductSkus,
+				discountBaht: Number(discountBaht),
+				discountPercent: Number(discountPercent),
+				specialPrice: Number(specialPrice),
+				isForcePromotion,
+				subsidies,
+				totalSelectedItem: 0,
+			};
+		});
+
 		const addOnPromotions =
 			productPromotionDetails?.filter((productPromotionDetail: any) => {
-				return [
-					0,
-					PromotionDetailType.REDEEM,
-					//   PromotionDetailType.DISCOUNT_BAHT,
-					//   PromotionDetailType.DISCOUNT_PERCENTAGE,
-					//   PromotionDetailType.SUBSIDY,
-				].includes(
+				return [PromotionDetailType.REDEEM].includes(
 					+productPromotionDetail?.detail?.tsm_promotion_detail__promotion_type
 				);
 			}) || [];
@@ -336,6 +408,7 @@ class TalonOneEffectConverter {
 				cartItemSubPosition,
 				benefitType: 'add_on',
 				campaignCode,
+				campaignName,
 				promotionSetCode,
 				promotionSetProposition,
 				addOnType: getAddOnType(promotionType),
@@ -352,7 +425,7 @@ class TalonOneEffectConverter {
 			};
 		});
 
-		const productGroupBenefits: any[] = promotionProductGroups.map((promotionProductGroup: any) => {
+		const productGroupBenefits: any[] = (promotionProductGroups ?? []).map((promotionProductGroup: any) => {
 			const { groupCode, products, otherPayments } = promotionProductGroup
 
 			const newProducts = products.map((product: any) => {
@@ -368,21 +441,19 @@ class TalonOneEffectConverter {
 					tsm_promotion_product_group__force_promotion: forcePromotion
 				} = product
 				return {
-					benefitType: 'main_product',
-					campaignCode,
+					source: 'promotionProductGroup',
 					promotionSetCode,
-					promotionSetProposition,
-					type,
+					productType: type,
 					groupCode,
 					productCode,
 					minBuy,
-					discountBaht: Number(discountBaht),
+					discountBaht: this.bahtToStang(Number(discountBaht)),
 					discountPercent: Number(discountPercent),
 					haveOtp,
 					forcePromotion
 				}
 			})
-
+			// TODO
 			const newOtherPayments = otherPayments.map((otherPayment: any) => {
 				const {
 					tsm_promotion_set__code: promotionSetCode,
@@ -393,12 +464,13 @@ class TalonOneEffectConverter {
 					tsm_promotion_product_group_other_payment__other_payment_amt: otherPaymentAmt,
 				} = otherPayment
 				return {
+					source: 'promotionProductGroupOtherPayment',
 					promotionSetCode,
-					type,
+					productType: type,
 					groupCode,
 					productCode,
 					otherPaymentCode,
-					otherPaymentAmt
+					otherPaymentAmt: this.bahtToStang(Number(otherPaymentAmt))
 				}
 			})
 
@@ -408,13 +480,18 @@ class TalonOneEffectConverter {
 				productType,
 				cartItemPosition,
 				cartItemSubPosition,
+				benefitType: 'main_product',
+				campaignCode,
+				campaignName,
+				promotionSetCode,
+				promotionSetProposition,
 				groupCode,
 				products: newProducts,
 				otherPayments: newOtherPayments
 			}
 		})
 
-		const productBenefits: any[] = promotionProducts.map((promotionProduct: any) => {
+		const productBenefits: any[] = (promotionProducts ?? []).map((promotionProduct: any) => {
 			const {
 				tsm_promotion_set__code: promotionSetCode,
 				tsm_promotion_product__type: type,
@@ -427,22 +504,37 @@ class TalonOneEffectConverter {
 				otherPayments
 			} = promotionProduct
 
+			const product = {
+				source: 'promotionProduct',
+				promotionSetCode,
+				promotionSetProposition,
+				productType: type,
+				productCode,
+				minBuy,
+				discountBaht: this.bahtToStang(Number(discountBaht)),
+				discountPercent: Number(discountPercent),
+				haveOtp,
+				forcePromotion,
+			}
+			// TODO
 			const newOtherPayments = otherPayments.map((otherPayment: any) => {
 				const {
 					tsm_promotion_set__code: promotionSetCode,
-					tsm_promotion_product_group_other_payment__type: type,
-					tsm_promotion_product_group_other_payment__group_code: groupCode,
-					tsm_promotion_product_group_other_payment__product_code: productCode,
-					tsm_promotion_product_group_other_payment__other_payment_type_code: otherPaymentCode,
-					tsm_promotion_product_group_other_payment__other_payment_amt: otherPaymentAmt,
+					// tsm_promotion_product_group_other_payment__type: type,
+					tsm_promotion_product_other_payment__group_code: productCode,
+					tsm_promotion_product_other_payment__promotion_set_code: otherPaymentPromotionSetCode,
+					tsm_promotion_product_other_payment__other_payment_type_code: otherPaymentCode,
+					tsm_promotion_product_other_payment__other_payment_amt: otherPaymentAmt,
 				} = otherPayment
 				return {
+					source: 'promotionProductOtherPayment',
 					promotionSetCode,
-					type,
-					groupCode,
+					// productType: type,
+					// groupCode,
 					productCode,
+					otherPaymentPromotionSetCode,
 					otherPaymentCode,
-					otherPaymentAmt
+					otherPaymentAmt: this.bahtToStang(Number(otherPaymentAmt))
 				}
 			})
 
@@ -454,29 +546,63 @@ class TalonOneEffectConverter {
 				cartItemSubPosition,
 				benefitType: 'main_product',
 				campaignCode,
+				campaignName,
 				promotionSetCode,
 				promotionSetProposition,
-				type,
-				productCode,
-				minBuy,
-				discountBaht: Number(discountBaht),
-				discountPercent: Number(discountPercent),
-				haveOtp,
-				forcePromotion,
+				product,
 				otherPayments: newOtherPayments
 			}
 		})
 
-		// ! For multi promotion set & campaign need to have wrapper this benefit on top level such as "campaignCode", "promotionSetCode", "discountCode"
-		// ! For multiple cart need to handle by using cartItemPosition, cartItemSubPosition
+		let campaignDiscount = null
+		let campaignOtherPayment = null
+		if (this.checkPlaceholderContainsValue(discountCode)) {
+			const discountBaht = Number(discount.tsm_discount__dis_bath)
+			const discountPercent = Number(discount.tsm_discount__dis_percent)
+			campaignDiscount = {
+				sku,
+				productGroup,
+				productType,
+				cartItemPosition,
+				cartItemSubPosition,
+				benefitType: 'main_product',
+				source: 'campaignDiscount',
+				campaignCode,
+				campaignName,
+				discountCode,
+				discountBaht: this.bahtToStang(Number(discountBaht)),
+				discountPercent,
+			}
+		}
+
+		if (this.checkPlaceholderContainsValue(otherPaymentCode)) {
+			const otherPaymentAmt = Number(otherPayment.tsm_other_payment__amount)
+			campaignOtherPayment = {
+				sku,
+				productGroup,
+				productType,
+				cartItemPosition,
+				cartItemSubPosition,
+				benefitType: 'main_product',
+				source: 'campaignOtherPayment',
+				campaignCode,
+				campaignName,
+				otherPaymentCode,
+				otherPaymentAmt: this.bahtToStang(Number(otherPaymentAmt)),
+			}
+		}
+
 		return {
+			freeGiftBenefits,
 			addOnBenefits,
 			productGroupBenefits,
-			productBenefits
+			productBenefits,
+			campaignDiscount,
+			campaignOtherPayment
 		}
 	}
 
-	bahtToStang(baht: number) {
+	bahtToStang (baht: number) {
 		const fractionDigits = 2
 
 		return baht * Math.pow(10, fractionDigits)
@@ -743,7 +869,7 @@ class TalonOneEffectConverter {
 		const convertedEffects = filteredEffects.map((filteredEffect: any) => this.convert(filteredEffect, cartItems));
 		const promotionSets = convertedEffects.map((convertedEffect) => convertedEffect.promotionSet)
 
-		const benefits = convertedEffects.map(this.getBenefit);
+		const benefits = convertedEffects.map((convertedEffect: any) => this.getBenefit(convertedEffect));
 		const addOnBenefits = benefits.map((item: any) => item.addOnBenefits).flat();
 
 		const newCartItems = cartItems.map((cartItem: any) => {
@@ -1291,7 +1417,7 @@ class TalonOneEffectConverter {
 		const filteredEffects = this.filter(distintEffects);
 		const convertedEffects = filteredEffects.map((filteredEffect: any) => this.convert(filteredEffect, cartItems));
 
-		const benefits = convertedEffects.map(this.getBenefit)
+		const benefits = convertedEffects.map((convertedEffect: any) => this.getBenefit(convertedEffect));
 
 		const freeGiftBenefits = benefits.map((item: any) => item.freeGiftBenefits).flat();
 		const wrappedFreeGiftbenefits = await this.wrapCTFreeGiftContext(freeGiftBenefits);
@@ -1317,7 +1443,7 @@ class TalonOneEffectConverter {
 		const filteredEffects = this.filter(distintEffects);
 		const convertedEffects = filteredEffects.map((filteredEffect: any) => this.convert(filteredEffect, cartItems));
 
-		const benefits = convertedEffects.map(this.getBenefit);
+		const benefits = convertedEffects.map((convertedEffect: any) => this.getBenefit(convertedEffect));
 		const addOnBenefits = benefits.map((item: any) => item.addOnBenefits).flat();
 		const wrappedAddOnbenefits = await this.wrapCTContext(addOnBenefits);
 

@@ -49,6 +49,9 @@ deployAs:
       preUndeploy: npm install && npm run build
     configuration:
       standardConfiguration:
+        - key: APP_ENV
+          description: Application environment
+          required: true
         - key: CTP_REGION
           description: commercetools Composable Commerce API region
           required: true
