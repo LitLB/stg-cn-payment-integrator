@@ -1447,27 +1447,6 @@ class TalonOneEffectConverter {
 			freeGiftBenefits: wrappedFreeGiftbenefits,
 			addOnbenefits: wrappedAddOnbenefits,
 			productGroupBenefits,
-			productBenefits
-		}
-	}
-
-	async getBenefitByCustomerSession(customerSession: any) {
-		const { customerSession: { cartItems }, effects } = customerSession;
-		const distintEffects = this.groupEffect(effects);
-		const filteredEffects = this.filter(distintEffects);
-		const convertedEffects = filteredEffects.map((filteredEffect: any) => this.convert(filteredEffect, cartItems));
-
-		const benefits = convertedEffects.map((convertedEffect: any) => this.getBenefit(convertedEffect));
-		const addOnBenefits = benefits.map((item: any) => item.addOnBenefits).flat();
-		const wrappedAddOnbenefits = await this.wrapCTContext(addOnBenefits);
-
-		const productGroupBenefits = benefits.map((item: any) => item.productGroupBenefits).flat()
-		const productBenefits = benefits.map((item: any) => item.productBenefits).flat()
-
-		return {
-			addOnbenefits: wrappedAddOnbenefits,
-			productGroupBenefits,
-			productBenefits
 			productBenefits,
 			campaignDiscounts,
 			campaignOtherPayments
