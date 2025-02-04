@@ -19,6 +19,7 @@ import { PAYMENT_STATES } from '../constants/payment.constant';
 import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 import { Order } from '@commercetools/platform-sdk';
 import { CouponService } from './coupon.service';
+import CommercetoolsCustomObjectClient from '../adapters/ct-custom-object-client';
 
 interface ShippingAddress {
   firstName: string;
@@ -27,8 +28,11 @@ interface ShippingAddress {
   email: string;
   city: string;
   district: string;
-  postcode: string;
+  postalCode: string;
   subDistrict: string;
+  state: string;
+  custom?: any;
+
 }
 
 interface paymentCreditCardNumber {
@@ -373,45 +377,66 @@ export class PaymentService {
     return orderDetails;
   };
 
-  private async validateBlacklist(ctOrder: CnCartOrderBody) {
+  private async validateBlacklist(ctOrder: CnCartOrderBody, cartId : any, client: any) {
     try {
-      const validateFields = (
-        fields: string[],
-        data: Record<string, any>
-      ): string[] => fields.filter((field) => !data?.[field]);
-  
-
-      if (ctOrder.paymentCreditCardNumber) {
-        const missingPaymentCreditCardNumberFields = validateFields(
-          ['firstDigits', 'lastDigits'],
-          ctOrder.paymentCreditCardNumber
-        );
-
-        if (missingPaymentCreditCardNumberFields.length > 0) {
-          return {
-            status: false,
-            statusCode: 400,
-            statusMessage: `${missingPaymentCreditCardNumberFields.join(
-              ', '
-            )} of paymentCreditCardNumber is require`,
-          };
-        }
-      }
       const {
         custom: orderCustomField,
-        shippingAddress,
-        paymentCreditCardNumber,
+        shippingAddress
       } = ctOrder;
-      const { firstName, lastName, phone, email } =
+
+      const { firstName, lastName, phone, email, state, city, postalCode  } =
         shippingAddress as ShippingAddress;
       const journey = orderCustomField?.fields?.journey;
-      const body: any = {
-        journey /* Mandarory */,
-        paymentCreditCardNumber: paymentCreditCardNumber,
-        email: email /* Mandarory */,
-        deliveryContactNumber: phone /* Mandarory */,
-        deliveryContactName: `${firstName} ${lastName}` /* Mandarory */,
-      };
+      const { googleId, ip } = client || {}
+
+      const paymentTransaction = await CommercetoolsCustomObjectClient.getPaymentTransaction(cartId);
+      const paymentTransactions = paymentTransaction?.value || []
+      const latestPaymentTransaction = paymentTransactions.at(-1)
+      const {
+        paymentOptionKey,
+        additionPaymentData
+      } = latestPaymentTransaction || {}
+
+      const {
+        firstDigits,
+        lastDigits,
+        phoneNumber,
+      } = additionPaymentData || {}
+
+      let paymentTMNAccountNumber = null
+      let paymentCreditCardNumber = {
+        firstDigits: null,
+        lastDigits: null
+      }
+
+      if (['truemoney'].includes(paymentOptionKey)) {
+        paymentTMNAccountNumber = phoneNumber
+      }
+
+      if (['ccw', 'installment'].includes(paymentOptionKey)) {
+        paymentCreditCardNumber = {
+          firstDigits,
+          lastDigits
+        }
+      }
+
+      const body: any =
+            {
+                journey, /* Mandarory */
+                ...(['truemoney'].includes(paymentOptionKey) ? { paymentTMNAccountNumber } : {}),
+                ...(['ccw', 'installment'].includes(paymentOptionKey) ? { paymentCreditCardNumber } : {}),
+                ...(ip ? { ipAddress: ip } : {}),
+                ...(googleId ? { googleID: googleId } : {}),
+                shippingAddress: {
+                    city: state, /* Mandarory */
+                    district: city, /* Mandarory */
+                    postcode: postalCode, /* Mandarory */
+                    subDistrict: shippingAddress ? shippingAddress.custom?.fields?.subDistrict : '' /* Mandarory */
+                },
+                email: email, /* Mandarory */
+                deliveryContactNumber: phone, /* Mandarory */
+                deliveryContactName: `${firstName} ${lastName}` /* Mandarory */
+            }
       const response = await this.blacklistService.checkBlacklist(body);
       if (!response?.status) {
         logger.error('Blacklist validation failed');
@@ -584,7 +609,7 @@ export class PaymentService {
       }
 
       const orderId = id;
-      const { payment } = payload;
+      const { payment, client } = payload;
       const ctOrder = await this.getCtOrderById(orderId);
 
       logger.info(
@@ -604,7 +629,7 @@ export class PaymentService {
 
         //STEP #2 - Validate Blacklist
         if (validateList.includes('BLACKLIST')) {
-          await this.validateBlacklist(ctOrder);
+          await this.validateBlacklist(ctOrder, ctOrder.cart?.id, client);
         }
 
         //STEP #3 - Validate Campaign & Promotion Set
