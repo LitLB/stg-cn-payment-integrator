@@ -53,7 +53,7 @@ export const create = async (req: Request, res: Response) => {
                 }
 
                 const authorize_uri = `${omiseConfig().merchant_url}/payment?order_id=${order.id}`;
-                res.status(200).send(authorize_uri)
+                res.status(200).send({ authorize_uri })
                 return
             }
 
