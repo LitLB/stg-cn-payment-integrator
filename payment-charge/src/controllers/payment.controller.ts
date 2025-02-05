@@ -34,6 +34,28 @@ export const create = async (req: Request, res: Response) => {
             }
 
             logger.info(`Start create charge process: ${order.id}`)
+
+            if (order.totalPrice.centAmount == 0) {
+                let payload = {}
+                payload = wrapUpdatePaymentSuccess(order.version)
+                const orderResult = await updateOrder(order.id, payload)
+                if (!orderResult) {
+                    res.status(500).send()
+                    return
+                }
+                logger.info(`Update order id: ${orderResult.id}`)
+
+                if (order.cart) {
+                    const session = await closeCustomerSession(order.cart.id)
+                    if (session) logger.info(`Closed cart session: ${order.cart.id}`)
+                } else {
+                    logger.info(`No cart in order: ${order.id}`)
+                }
+
+                res.status(200).send()
+                return
+            }
+
             let payload = {}
 
             let customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
