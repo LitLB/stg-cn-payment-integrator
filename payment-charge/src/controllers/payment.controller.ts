@@ -52,7 +52,8 @@ export const create = async (req: Request, res: Response) => {
                     logger.info(`No cart in order: ${order.id}`)
                 }
 
-                res.status(200).send()
+                const authorize_uri = `${omiseConfig().merchant_url}/payment?order_id=${order.id}`;
+                res.status(200).send(authorize_uri)
                 return
             }
 
