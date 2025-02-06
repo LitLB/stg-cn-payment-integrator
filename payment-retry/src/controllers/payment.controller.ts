@@ -17,8 +17,10 @@ export class PaymentController {
             const { id } = req.params;
             const body = req.body
             const payment = body.payment
+            const client = body.client
             const payload = {
-                payment
+                payment,
+                client
             };
             const validateList = body.validateList || []
 
