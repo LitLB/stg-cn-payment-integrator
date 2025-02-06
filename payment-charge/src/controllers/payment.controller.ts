@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
 import { getOrderByID, updateOrder, getCustomObject, createPayment, getPaymentByKey, getOrderByPaymentID, updatePayment } from '../services/commercetools.service'
@@ -34,6 +35,88 @@ export const create = async (req: Request, res: Response) => {
             }
 
             logger.info(`Start create charge process: ${order.id}`)
+
+            if (order.totalPrice.centAmount == 0) {
+                let payload = {}
+                const wrapTransaction = (timestamp: string, currencyCode: string, centAmount: string, state: string) => {
+                    return {
+                        timestamp,
+                        type: 'Charge',
+                        amount: {
+                            currencyCode,
+                            centAmount,
+                        },
+                        state,
+                    }
+                }
+                const wrapPayment = (method: string, charge: any, config: any, price: any) => {
+                    return {
+                        key: charge.id,
+                        amountPlanned: {
+                            currencyCode: price.currencyCode,
+                            centAmount: price.centAmount,
+                        },
+                        paymentMethodInfo: {
+                            paymentInterface: 'NOPAYMENT',
+                            method: method,
+                            name: config.name,
+                        },
+                        transactions: [wrapTransaction(charge.created_at, charge.currency, charge.amount, 'Initial'), wrapTransaction(charge.created_at, charge.currency, charge.amount, 'Success')]
+                    }
+                }
+
+                let createdAt = new Date();
+                let charge = {
+                    id: randomUUID(),
+                    created_at: createdAt,
+                    currency: 'THB',
+                    amount: 0
+                }
+                let paymentConfig = {
+                    value: {
+                        name: {
+                            en: 'No Payment',
+                            th: 'No Payment'
+                        }
+                    }
+                }
+                payload = wrapPayment('nopayment', charge, paymentConfig.value, order.totalPrice);
+
+                const payment = await createPayment(payload)
+                if (!payment) {
+                    res.status(500).send({ errors: ['Create payment error'] })
+                    return
+                }
+                logger.info(`Create payment id: ${payment.id}`)
+
+                payload = wrapUpdatePaymentVerified(order.version, payment.id)
+                let orderResult = await updateOrder(order.id, payload)
+                if (!orderResult) {
+                    res.status(500).send()
+                    return
+                }
+
+                payload = wrapUpdatePaymentSuccess(orderResult.version)
+                orderResult = await updateOrder(order.id, payload)
+                if (!orderResult) {
+                    res.status(500).send()
+                    return
+                }
+                logger.info(`Update order id: ${orderResult.id}`)
+
+                if (order.cart) {
+                    const session = await closeCustomerSession(order.cart.id)
+                    if (session) logger.info(`Closed cart session: ${order.cart.id}`)
+                } else {
+                    logger.info(`No cart in order: ${order.id}`)
+                }
+
+                const authorize_uri = `${omiseConfig().merchant_url}/payment?order_id=${order.id}`;
+                res.status(200).send({ authorize_uri })
+
+                return
+            }
+
             let payload = {}
 
             let customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
