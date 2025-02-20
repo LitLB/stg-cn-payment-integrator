@@ -378,14 +378,14 @@ export class PaymentService {
     return orderDetails;
   };
 
-  private async validateBlacklist(ctOrder: CnCartOrderBody, cartId : any, client: any) {
+  private async validateBlacklist(ctOrder: CnCartOrderBody, cartId: any, client: any) {
     try {
       const {
         custom: orderCustomField,
         shippingAddress
       } = ctOrder;
 
-      const { firstName, lastName, phone, email, state, city, postalCode  } =
+      const { firstName, lastName, phone, email, state, city, postalCode } =
         shippingAddress as ShippingAddress;
       const journey = orderCustomField?.fields?.journey;
       const { googleId, ip } = client || {}
@@ -422,22 +422,22 @@ export class PaymentService {
       }
 
       const body: any =
-            {
-                journey, /* Mandarory */
-                ...(['truemoney'].includes(paymentOptionKey) ? { paymentTMNAccountNumber } : {}),
-                ...(['ccw', 'installment'].includes(paymentOptionKey) ? { paymentCreditCardNumber } : {}),
-                ...(ip ? { ipAddress: ip } : {}),
-                ...(googleId ? { googleID: googleId } : {}),
-                shippingAddress: {
-                    city: state, /* Mandarory */
-                    district: city, /* Mandarory */
-                    postcode: postalCode, /* Mandarory */
-                    subDistrict: shippingAddress ? shippingAddress.custom?.fields?.subDistrict : '' /* Mandarory */
-                },
-                email: email, /* Mandarory */
-                deliveryContactNumber: phone, /* Mandarory */
-                deliveryContactName: `${firstName} ${lastName}` /* Mandarory */
-            }
+      {
+        journey, /* Mandarory */
+        ...(['truemoney'].includes(paymentOptionKey) ? { paymentTMNAccountNumber } : {}),
+        ...(['ccw', 'installment'].includes(paymentOptionKey) ? { paymentCreditCardNumber } : {}),
+        ...(ip ? { ipAddress: ip } : {}),
+        ...(googleId ? { googleID: googleId } : {}),
+        shippingAddress: {
+          city: state, /* Mandarory */
+          district: city, /* Mandarory */
+          postcode: postalCode, /* Mandarory */
+          subDistrict: shippingAddress ? shippingAddress.custom?.fields?.subDistrict : '' /* Mandarory */
+        },
+        email: email, /* Mandarory */
+        deliveryContactNumber: phone, /* Mandarory */
+        deliveryContactName: `${firstName} ${lastName}` /* Mandarory */
+      }
       const response = await this.blacklistService.checkBlacklist(body);
       if (!response?.status) {
         logger.error('Blacklist validation failed');
@@ -501,7 +501,7 @@ export class PaymentService {
       if (error) {
         logger.error(
           'Update CustomObject fail : ' +
-            error.details.map((err) => err.message)
+          error.details.map((err) => err.message)
         );
         return {
           statusCode: 400,
@@ -691,6 +691,9 @@ export class PaymentService {
         currentCouponEffects.couponCodes
       );
 
+    validateCouponLimit(currentCouponEffects.couponCodes.length)
+
+
     try {
       if (updatedCouponEffects.rejectedCoupons.length > 0) {
         throw {
@@ -716,6 +719,7 @@ export class PaymentService {
         couponsInfomation,
         updatedCouponEffects
       );
+
     if (changedCoupons.length > 0) {
       throw {
         statusCode: 400,
@@ -725,6 +729,5 @@ export class PaymentService {
       };
     }
 
-    validateCouponLimit(currentCouponEffects.acceptedCouponCodes.length)
   };
 }
