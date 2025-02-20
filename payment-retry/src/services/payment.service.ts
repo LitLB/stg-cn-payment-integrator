@@ -20,6 +20,7 @@ import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 import { Order } from '@commercetools/platform-sdk';
 import { CouponService } from './coupon.service';
 import CommercetoolsCustomObjectClient from '../adapters/ct-custom-object-client';
+import { validateCouponLimit } from '../validators/coupon.validator';
 
 interface ShippingAddress {
   firstName: string;
@@ -723,5 +724,7 @@ export class PaymentService {
         data: changedCoupons,
       };
     }
+
+    validateCouponLimit(currentCouponEffects.acceptedCouponCodes.length)
   };
 }
