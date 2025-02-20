@@ -8,6 +8,8 @@ export async function validateCouponLimit(applyCouponsQuantity: number): Promise
 	// Get Config form CT Custom object client
 	const couponLimitConfig = await CommercetoolsCustomObjectClient.getCouponLimit()
 
+	console.log({couponLimitConfig, applyCouponsQuantity})
+
 	// Validate coupon limit undefined
 	if (couponLimitConfig.limitCoupon === undefined) {
 		logger.info(`Config limit coupon error : undefined limit coupon`);
@@ -19,12 +21,12 @@ export async function validateCouponLimit(applyCouponsQuantity: number): Promise
 	}
 
 	// Validate coupon limit < applyCouponQuantity
-	if (couponLimitConfig.limitCoupon < applyCouponsQuantity) {
+	if (applyCouponsQuantity > couponLimitConfig.limitCoupon) {
 		logger.info(`'Coupon limit ${couponLimitConfig.limitCoupon} error : exceeded limit`);
-		return {
+		throw {
 			statusCode: HTTP_STATUSES.BAD_REQUEST,
 			errorCode: "EXCEEDED_MAX_APPLIYED_COUPON_CHECKOUT",
-			statusMessage: 'coupon has changed',
+			statusMessage: 'coupon limit has changed',
 		};
 	}
 
