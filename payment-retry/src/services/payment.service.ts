@@ -684,7 +684,7 @@ export class PaymentService {
       (ctOrder.custom?.fields?.couponsInfomation?.obj?.value as any[]) || [];
 
 
-    validateCouponLimit(couponsInfomation.length)
+    await validateCouponLimit(couponsInfomation.length)
 
     const currentCouponEffects =
       await this.couponService.getCurrentCouponEffects(ctCartId);
