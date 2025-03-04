@@ -20,7 +20,7 @@ import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 import { Order } from '@commercetools/platform-sdk';
 import { CouponService } from './coupon.service';
 import CommercetoolsCustomObjectClient from '../adapters/ct-custom-object-client';
-import { validateCouponLimit } from '../validators/coupon.validator';
+import { validateCouponLimit, validateCouponDiscount } from '../validators/coupon.validator';
 
 interface ShippingAddress {
   firstName: string;
@@ -696,9 +696,6 @@ export class PaymentService {
         currentCouponEffects.couponCodes
       );
 
-    
-
-
     try {
       if (updatedCouponEffects.rejectedCoupons.length > 0) {
         throw {
@@ -718,6 +715,10 @@ export class PaymentService {
         errorCode: 'COUPON_VALIDATE_FAILED',
       };
     }
+
+    const lineItems = (ctOrder?.lineItems as any[]) || [];
+    const acceptedCoupons = (updatedCouponEffects?.iCoupons?.coupons?.acceptedCoupons as any[]) || [];
+    await validateCouponDiscount(acceptedCoupons, lineItems)
 
     const changedCoupons =
       this.couponService.detectCouponsWithCouponsInfomationAndUpdatedCustomerSession(
