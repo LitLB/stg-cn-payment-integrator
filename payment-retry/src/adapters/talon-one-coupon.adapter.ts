@@ -58,6 +58,19 @@ export class TalonOneCouponAdapter {
             coupon_short_detail_en: payload.coupon_short_detail_en,
             term_condition_th: payload.term_condition_th,
             term_condition_en: payload.term_condition_en,
+            loyalty_group: payload.loyalty_group,
+            customer_type: payload.customer_type,
+            apply_with_journey: payload.apply_with_journey,
+            apply_to_product: payload.apply_to_product,
+            apply_to_package: payload.apply_to_package,
+            apply_to_series: payload.apply_to_series,
+            apply_to_brand: payload.apply_to_brand,
+            apply_to_categories: payload.apply_to_categories,
+            allow_discount_on_products: payload.allow_discount_on_products,
+            minimum_purchase: payload.minimum_purchase,
+            maximum_purchase: payload.maximum_purchase,
+            maximum_discount: payload.maximum_discount,
+            allow_stacking: payload.allow_stacking
         };
     }
 

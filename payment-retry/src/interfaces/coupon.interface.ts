@@ -20,6 +20,19 @@ export interface CouponCustomEffect {
     coupon_short_detail_en: string;
     term_condition_th: string;
     term_condition_en: string;
+    loyalty_group: string[];
+    customer_type: string[];
+    apply_with_journey: string[];
+    apply_to_product: string[];
+    apply_to_package: string[];
+    apply_to_series: string[];
+    apply_to_brand: string[];
+    apply_to_categories: string[];
+    allow_discount_on_products: boolean;
+    minimum_purchase: number;
+    maximum_purchase: number;
+    maximum_discount: number;
+    allow_stacking: boolean;
 }
 
 export interface Coupon {
