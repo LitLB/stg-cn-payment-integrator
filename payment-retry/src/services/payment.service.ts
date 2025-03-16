@@ -20,6 +20,7 @@ import { commercetoolsOrderClient } from '../adapters/ct-order-client';
 import { Order } from '@commercetools/platform-sdk';
 import { CouponService } from './coupon.service';
 import CommercetoolsCustomObjectClient from '../adapters/ct-custom-object-client';
+import CommercetoolsProductClient from '../adapters/ct-product-client';
 import { validateCouponLimit, validateCouponDiscount } from '../validators/coupon.validator';
 
 interface ShippingAddress {
@@ -643,6 +644,9 @@ export class PaymentService {
           await this.validateCouponValidity(ctOrder);
         }
 
+        //STEP #4 - Validate Products Prices
+        await this.validateProductPriceChange(ctOrder);
+
         logger.info(`End retry payment process: ${id}`);
         if (result.statusCode == 200) {
           return ctOrder;
@@ -736,4 +740,37 @@ export class PaymentService {
     }
 
   };
+
+  async validateProductPriceChange(ctOrder: Order) {
+    const lineItems = ctOrder?.lineItems || [];
+    if (!lineItems.length) return;
+    let priceChange = false;
+
+    for (const lineItem of lineItems) {
+        // 1. ดึงข้อมูลสินค้าทั้งหมด
+        const productResponse = await CommercetoolsProductClient.getProductById(lineItem.productId);
+        if (!productResponse) continue
+
+        // 2. หา Variant ที่ตรงกับ SKU
+        const matchedVariant: any = productResponse?.masterData?.current?.variants?.find((variant: any) => variant.sku === lineItem.variant.sku);
+        if (!matchedVariant) continue;
+
+        // 3. ตรวจสอบราคา (รองรับ discountedPrice)
+        const currentPrice = matchedVariant?.prices?.[0]?.value.centAmount / 100;
+        const orderPrice = lineItem.price.value.centAmount / 100;
+
+        if (currentPrice !== orderPrice) {
+            priceChange = true;
+            break;
+        }
+    }
+
+    if (priceChange) {
+        throw {
+            statusCode: 400,
+            statusMessage: 'product price changed',
+            errorCode: 'PRODUCT_PRICE_CHANGED',
+        };
+    }
+}
 }
