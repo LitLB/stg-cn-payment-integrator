@@ -752,8 +752,12 @@ export class PaymentService {
         if (!productResponse) continue
 
         // 2. หา Variant ที่ตรงกับ SKU
-        const matchedVariant: any = productResponse?.masterData?.current?.variants?.find((variant: any) => variant.sku === lineItem.variant.sku);
-        if (!matchedVariant) continue;
+        const variants = productResponse?.masterData?.current?.variants || []
+        if (productResponse?.masterData?.current?.masterVariant) {
+          variants.push(productResponse?.masterData?.current?.masterVariant)
+        }
+        let matchedVariant: any = variants?.find((variant: any) => variant.sku === lineItem.variant.sku);
+        if (!matchedVariant) continue
 
         // 3. ตรวจสอบราคา (รองรับ discountedPrice)
         const currentPrice = matchedVariant?.prices?.[0]?.value.centAmount / 100;
