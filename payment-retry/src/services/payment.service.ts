@@ -645,7 +645,7 @@ export class PaymentService {
         }
 
         //STEP #4 - Validate Products Prices
-        await this.validateProductPriceChange(ctOrder);
+        //await this.validateProductPriceChange(ctOrder);
 
         logger.info(`End retry payment process: ${id}`);
         if (result.statusCode == 200) {
