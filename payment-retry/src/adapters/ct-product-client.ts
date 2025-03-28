@@ -121,6 +121,12 @@ class CommercetoolsProductClient {
 		return variant || null;
 	}
 
+	findProductJourney(product: Product): { key: string; label: string }[] {
+		const { masterVariant } = product.masterData.current;
+		const journey = masterVariant?.attributes?.find((v) => v.name === 'journey');
+		return journey?.value || []
+	}
+
 	async getProductsBySkus(skus: any[]): Promise<any> {
 		const filter = `variants.sku: ${skus.map(sku => `"${sku}"`).join(',')}`
 		const products = await this.apiRoot

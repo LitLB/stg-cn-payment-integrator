@@ -23,6 +23,8 @@ export const readConfiguration = () => {
     ctpClientSecret: process.env.CTP_CLIENT_SECRET as string,
     ctpAddCustomCouponLineItemPrefix: process.env.CTP_ADD_CUSTOM_COUPON_LINE_ITEM_PREFIX as string,
     ctpTaxCategoryId: process.env.CTP_TAX_CATEGORY_ID as string,
+    ctPriceCustomerGroupIdRrp: process.env.CT_PRICE_CUSTOMER_GROUP_ID_RRP as string,
+    ctPriceCustomerGroupIdTrueMassDeviceOnly: process.env.CT_PRICE_CUSTOMER_GROUP_ID_TRUE_MASS_DEVICE_ONLY as string,
     bffCtpClientId: process.env.BFF_CTP_CLIENT_ID as string,
     bffCtpClientSecret: process.env.BFF_CTP_CLIENT_SECRET as string,
     t1: {

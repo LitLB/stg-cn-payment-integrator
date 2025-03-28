@@ -22,6 +22,11 @@ import { CouponService } from './coupon.service';
 import CommercetoolsCustomObjectClient from '../adapters/ct-custom-object-client';
 import CommercetoolsProductClient from '../adapters/ct-product-client';
 import { validateCouponLimit, validateCouponDiscount } from '../validators/coupon.validator';
+import { Product, ProductVariant } from "@commercetools/platform-sdk";
+import { HTTP_STATUSES } from "../constants/http.constant";
+import { readConfiguration } from '../utils/config.utils';
+import { createStandardizedError } from '../utils/error.utils';
+import { CART_JOURNEYS } from '../constants/cart.constant';
 
 interface ShippingAddress {
   firstName: string;
@@ -645,7 +650,7 @@ export class PaymentService {
         }
 
         //STEP #4 - Validate Products Prices
-        //await this.validateProductPriceChange(ctOrder);
+        await this.validateProductPriceChange(ctOrder);
 
         logger.info(`End retry payment process: ${id}`);
         if (result.statusCode == 200) {
@@ -742,39 +747,106 @@ export class PaymentService {
   };
 
   async validateProductPriceChange(ctOrder: Order) {
-    const lineItems = ctOrder?.lineItems || [];
-    if (!lineItems.length) return;
-    let priceChange = false;
+    try {
+      const lineItems = ctOrder?.lineItems || [];
+      const now = new Date();
+      if (!lineItems.length) return;
+      let priceChange = false;
 
-    for (const lineItem of lineItems) {
-        // 1. ดึงข้อมูลสินค้าทั้งหมด
-        const productResponse = await CommercetoolsProductClient.getProductById(lineItem.productId);
-        if (!productResponse) continue
+      for (const lineItem of lineItems) {
+          // 1. ดึงข้อมูลสินค้าทั้งหมด
+          const sku = lineItem?.variant?.sku || ''
+          const productResponse = await CommercetoolsProductClient.getProductById(lineItem.productId);
+          if (!productResponse) continue
 
-        // 2. หา Variant ที่ตรงกับ SKU
-        const variants = productResponse?.masterData?.current?.variants || []
-        if (productResponse?.masterData?.current?.masterVariant) {
-          variants.push(productResponse?.masterData?.current?.masterVariant)
-        }
-        let matchedVariant: any = variants?.find((variant: any) => variant.sku === lineItem.variant.sku);
-        if (!matchedVariant) continue
+          // 2. customerGroupId by journey
+          const journey = this.determineJourney(productResponse, ctOrder.custom?.fields?.journey as CART_JOURNEYS, '');
+          const customerGroupId = journey === CART_JOURNEYS.DEVICE_ONLY ? readConfiguration().ctPriceCustomerGroupIdTrueMassDeviceOnly : readConfiguration().ctPriceCustomerGroupIdRrp
 
-        // 3. ตรวจสอบราคา (รองรับ discountedPrice)
-        const currentPrice = matchedVariant?.prices?.[0]?.value.centAmount / 100;
-        const orderPrice = lineItem.price.value.centAmount / 100;
+          // 3. หา Variant ที่ตรงกับ SKU
+          const variant = await this.getVariantBySku(productResponse, sku)
+          const validPrice = await this.getValidPrice(variant, now, customerGroupId)
 
-        if (currentPrice !== orderPrice) {
-            priceChange = true;
-            break;
-        }
+          // 4. ตรวจสอบราคา (รองรับ discountedPrice)
+          const currentPrice = validPrice?.value.centAmount / 100;
+          const orderPrice = lineItem.price.value.centAmount / 100;
+
+          if (currentPrice !== orderPrice) {
+              priceChange = true;
+              break;
+          }
+      }
+
+      if (priceChange) {
+          throw {
+              statusCode: 400,
+              statusMessage: 'product price changed',
+              errorCode: 'PRODUCT_PRICE_CHANGED',
+          };
+      }
+    } catch (error: any) {
+      
+      if (error.statusCode && error.statusMessage) {
+          throw error;
+      }
+      console.log('error :', error)
+      throw createStandardizedError(error, 'validateProductPriceChange');
     }
+  }
 
-    if (priceChange) {
+  async getVariantBySku(product: Product, sku: string): Promise<ProductVariant> {
+    const variant = CommercetoolsProductClient.findVariantBySku(product, sku);
+
+    if (!variant) {
         throw {
-            statusCode: 400,
-            statusMessage: 'product price changed',
-            errorCode: 'PRODUCT_PRICE_CHANGED',
+            statusCode: HTTP_STATUSES.NOT_FOUND,
+            statusMessage: 'SKU not found in the specified product',
         };
     }
-}
+    if (!variant.prices || variant.prices.length === 0) {
+        throw {
+            statusCode: HTTP_STATUSES.NOT_FOUND,
+            statusMessage: 'No prices found for this variant',
+        };
+    }
+
+    if (!variant.attributes || variant.attributes.length === 0) {
+        throw {
+            statusCode: HTTP_STATUSES.NOT_FOUND,
+            statusMessage: 'No attributes found for this variant',
+        };
+    }
+
+    return variant
+  }
+
+  async getValidPrice(variant: ProductVariant, today: Date, customerGroupId: string) {
+    const validPrice = await CommercetoolsProductClient.findValidPrice({
+        prices: variant?.prices || [],
+        customerGroupId: customerGroupId,
+        date: today,
+    });
+
+    if (!validPrice) {
+        throw {
+            statusCode: HTTP_STATUSES.NOT_FOUND,
+            statusMessage: 'No valid price found for the specified customer group and date range',
+        };
+    }
+
+    return validPrice
+  }
+
+  private determineJourney(product: Product, journeyDefault: CART_JOURNEYS, payloadJourney?: string): CART_JOURNEYS {
+    let journey = journeyDefault;
+  
+    if (!payloadJourney) {
+      const [foundJourney] = CommercetoolsProductClient.findProductJourney(product);
+      journey = foundJourney?.key ? foundJourney.key as CART_JOURNEYS : CART_JOURNEYS.SINGLE_PRODUCT;
+    } else {
+      journey = payloadJourney as CART_JOURNEYS;
+    }
+
+    return journey;
+  }
 }
