@@ -107,4 +107,10 @@ deployAs:
         - key: OMISE_SECRET_KEY
           description: omise secret key
           required: true
+        - key: CT_PRICE_CUSTOMER_GROUP_ID_RRP
+          description: Commercetools Price Customer Group ID for Recommended Retail Price (RRP)
+          required: true
+        - key: CT_PRICE_CUSTOMER_GROUP_ID_TRUE_MASS_DEVICE_ONLY
+          description: Commercetools Price Customer Group ID for True Mass Device Only
+          required: true
 
