@@ -760,7 +760,7 @@ export class PaymentService {
           if (!productResponse) continue
 
           // 2. customerGroupId by journey
-          const journey = this.determineJourney(productResponse, ctOrder.custom?.fields?.journey as CART_JOURNEYS, '');
+          const journey = this.determineJourney(productResponse, lineItem.custom?.fields?.journey as CART_JOURNEYS, '');
           const customerGroupId = journey === CART_JOURNEYS.DEVICE_ONLY ? readConfiguration().ctPriceCustomerGroupIdTrueMassDeviceOnly : readConfiguration().ctPriceCustomerGroupIdRrp
 
           // 3. หา Variant ที่ตรงกับ SKU
@@ -777,7 +777,7 @@ export class PaymentService {
           }
       }
 
-      if (priceChange) {
+      if (true) {
           throw {
               statusCode: 400,
               statusMessage: 'product price changed',
