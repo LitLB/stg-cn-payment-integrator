@@ -777,7 +777,7 @@ export class PaymentService {
           }
       }
 
-      if (true) {
+      if (priceChange) {
           throw {
               statusCode: 400,
               statusMessage: 'product price changed',
