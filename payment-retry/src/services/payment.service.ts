@@ -761,15 +761,16 @@ export class PaymentService {
 
           // 2. customerGroupId by journey
           const journey = this.determineJourney(productResponse, lineItem.custom?.fields?.journey as CART_JOURNEYS, '');
-          const customerGroupId = journey === CART_JOURNEYS.DEVICE_ONLY ? readConfiguration().ctPriceCustomerGroupIdTrueMassDeviceOnly : readConfiguration().ctPriceCustomerGroupIdRrp
+          const customerGroupId = readConfiguration().ctPriceCustomerGroupIdRrp;
 
           // 3. หา Variant ที่ตรงกับ SKU
           const variant = await this.getVariantBySku(productResponse, sku)
           const validPrice = await this.getValidPrice(variant, now, customerGroupId)
 
           // 4. ตรวจสอบราคา (รองรับ discountedPrice)
-          const currentPrice = validPrice?.value.centAmount / 100;
-          const orderPrice = lineItem.price.value.centAmount / 100;
+          const currentPrice = validPrice?.value?.centAmount;
+          const orderValidPrice = await this.getValidPrice(lineItem?.variant, now, customerGroupId);
+          const orderPrice = orderValidPrice?.value?.centAmount;
 
           if (currentPrice !== orderPrice) {
               priceChange = true;
