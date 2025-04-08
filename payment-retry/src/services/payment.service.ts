@@ -696,14 +696,9 @@ export class PaymentService {
     await validateCouponLimit(couponsInfomation.length)
 
     const currentCouponEffects =
-      await this.couponService.getCurrentCouponEffects(ctCartId);
+      await this.couponService.getCurrentCouponEffects(ctOrder);
 
-    const updatedCouponEffects =
-      await this.couponService.getUpdatedCouponEffects(
-        ctCartId,
-        ctOrder,
-        currentCouponEffects.couponCodes
-      );
+    const updatedCouponEffects = await this.couponService.getUpdatedCouponEffects(ctCartId, ctOrder, currentCouponEffects.couponCodes);
 
     try {
       if (updatedCouponEffects.rejectedCoupons.length > 0) {

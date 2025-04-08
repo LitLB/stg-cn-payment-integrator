@@ -6,16 +6,22 @@ import { talonOneIntegrationAdapter } from '../adapters/talon-one.adapter';
 import { Cart, Order } from '@commercetools/platform-sdk';
 import { Coupon, ProcessedCouponEffect } from '../interfaces/coupon.interface';
 import { CUSTOMER_SESSION_STATES } from '../interfaces/talon-one.interface';
-
+import { readConfiguration } from '../utils/config.utils';
+import CommercetoolsProductClient from '../adapters/ct-product-client';
 export class CouponService {
     private talonOneCouponAdapter: TalonOneCouponAdapter;
+    private readonly ctProductClient;
+    private readonly ctpAddCustomOtherPaymentLineItemPrefix;
 
     constructor() {
         this.talonOneCouponAdapter = new TalonOneCouponAdapter();
+        this.ctProductClient = CommercetoolsProductClient;
+        this.ctpAddCustomOtherPaymentLineItemPrefix = readConfiguration().ctpAddCustomOtherPaymentLineItemPrefix as string;
     }
 
-    async getCurrentCouponEffects(ctCartId: string): Promise<ProcessedCouponEffect> {
+    async getCurrentCouponEffects(ctOrder: any): Promise<ProcessedCouponEffect> {
         try {
+            const ctCartId = ctOrder.cart.id
             const customerSession = await talonOneIntegrationAdapter.getCustomerSessionById(ctCartId);
 
             if (customerSession.customerSession.state === CUSTOMER_SESSION_STATES.CANCELLED) {
@@ -24,12 +30,10 @@ export class CouponService {
                     statusMessage: `Customer Session ID: ${ctCartId} cancelled.`,
                 }, 'getCurrentCouponEffects');
             }
-            // console.log('customerSession', customerSession);
-
-            const currentProcessedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(customerSession.effects);
-            // console.log('currentProcessedCouponEffects', currentProcessedCouponEffects);
-
+            const cartInfoForCouponValidation = await this.getCartInfoForCouponValidation(ctOrder)
+            const currentProcessedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(customerSession.effects, cartInfoForCouponValidation);
             return currentProcessedCouponEffects;
+
         } catch (error: any) {
             // console.log('error', error);
 
@@ -44,15 +48,17 @@ export class CouponService {
     async getUpdatedCouponEffects(ctCartId: string, ctCartOrOrder: Cart | Order, couponCodes: string[]): Promise<ProcessedCouponEffect> {
         try {
             const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
-                profileId: ctCartId,
                 ctCartData: ctCartOrOrder,
-                couponCodes,
+                couponCodes
             });
+
             const updatedCustomerSession = await talonOneIntegrationAdapter.updateCustomerSession(
                 ctCartId,
                 customerSessionPayload
             );
-            const updatedProcessedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(updatedCustomerSession.effects);
+
+            const cartInfoForCouponValidation = await this.getCartInfoForCouponValidation(ctCartOrOrder)
+            const updatedProcessedCouponEffects = this.talonOneCouponAdapter.processCouponEffects(updatedCustomerSession.effects, cartInfoForCouponValidation);
 
             return updatedProcessedCouponEffects;
         } catch (error: any) {
@@ -78,6 +84,7 @@ export class CouponService {
                 if (couponInfo.couponCode === updatedAcceptedCoupon.code) {
                     if (couponInfo?.discountPrice !== updatedAcceptedCoupon.customEffect?.discount_price
                         || couponInfo?.discountPercentage !== updatedAcceptedCoupon.customEffect?.discount_percentage
+                        || couponInfo?.maximumDiscount !== updatedAcceptedCoupon.customEffect?.maximum_discount
                     ) {
                         changedCoupons.push({ ...updatedAcceptedCoupon, reason: "CouponPriceChange" });
                     }
@@ -119,7 +126,7 @@ export class CouponService {
             throw new Error('ctCartId invalid');
         }
 
-        const currentCouponEffects = await this.getCurrentCouponEffects(ctCartId);
+        const currentCouponEffects = await this.getCurrentCouponEffects(ctOrder);
         const updatedCouponEffects = await this.getUpdatedCouponEffects(ctCartId, ctOrder, currentCouponEffects.couponCodes);
         const changedCoupons = this.detectCouponPriceChanges(currentCouponEffects, updatedCouponEffects);
         if (changedCoupons.length > 0) {
@@ -128,6 +135,72 @@ export class CouponService {
                 errorCode: 'COUPON_VALIDATE_FAILED',
                 data: changedCoupons,
             };
+        }
+    }
+
+    private calculateLineItemOtherPaymentAmount(lineItem: any, customLineItems: any[]) {
+        const lineItemId = lineItem.id
+
+        const otherPaymentCustomLineItems =
+            customLineItems.filter((item: any) => item.slug.startsWith(`${lineItemId}-${this.ctpAddCustomOtherPaymentLineItemPrefix}`))
+        const lineItemOtherPaymentAmount = otherPaymentCustomLineItems.reduce((acc: number, current: any) => {
+            return acc + Math.abs(current?.totalPrice?.centAmount)
+        }, 0)
+
+        return lineItemOtherPaymentAmount
+    }
+
+    private getCartInfoForCouponValidation = async (ctCart: any) => {
+        const campaignGroup = ctCart.custom.fields.campaignGroup
+        const journey = ctCart.custom.fields.journey
+
+        const lineItems = ctCart.lineItems
+        const customLineItems = ctCart.customLineItems
+
+        const totalPriceAfterCampaignDiscount = lineItems.reduce((total: number, lineItem: any) => {
+            const otherPaymentAmount = this.calculateLineItemOtherPaymentAmount(lineItem, customLineItems);
+            return total + (lineItem.totalPrice.centAmount - otherPaymentAmount)
+        }, 0)
+
+        const allSkus = lineItems.map((item: any) => item.variant.sku)
+        const { body } = await this.ctProductClient.getProductsBySkus(allSkus, ['categories[*].parent'])
+        const products = body.results;
+        const productIdToProducts = products.reduce((acc: any, product: any) => {
+            acc[product.id] = product
+            return acc
+        }, [])
+
+        const filterLineItems = lineItems.map((lineItem: any, lineItemIndex: number) => {
+            const lineItemId = lineItem.id
+            const productType = lineItem.custom.fields.productType
+            const sku = lineItem.variant.sku
+            const attributes: any = lineItem?.attributes?.reduce((acc: any, current: any) => {
+                const name = current.name
+                const value = current.value
+                acc[name] = value
+                return acc
+            }, {})
+
+            const product = productIdToProducts?.[lineItem.productId] || {}
+            const parentCategoryName = product?.categories?.[0]?.obj?.parent?.obj?.name || null
+            const categoryName = product?.categories?.[0]?.obj?.name || null
+
+            const category = parentCategoryName || categoryName
+            return {
+                lineItemId,
+                index: lineItemIndex,
+                productType,
+                sku,
+                ...(attributes?.series ? { series: attributes?.series } : {}),
+                ...(category ? { category: category?.['en-US'] } : {}),
+                ...(attributes?.brand_name?.label ? { brand: attributes?.brand_name?.label } : {})
+            }
+        })
+        return {
+            campaignGroup,
+            journey,
+            totalPriceAfterCampaignDiscountInBaht: totalPriceAfterCampaignDiscount / 100,
+            lineItems: filterLineItems
         }
     }
 }
