@@ -10,8 +10,6 @@ export async function validateCouponLimit(applyCouponsQuantity: number): Promise
 	// Get Config form CT Custom object client
 	const couponLimitConfig = await CommercetoolsCustomObjectClient.getCouponLimit()
 
-	console.log({couponLimitConfig, applyCouponsQuantity})
-
 	// Validate coupon limit undefined
 	if (couponLimitConfig.limitCoupon === undefined) {
 		logger.info(`Config limit coupon error : undefined limit coupon`);
