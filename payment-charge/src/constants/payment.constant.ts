@@ -3,3 +3,8 @@ export enum PAYMENT_STATES {
     PAID = 'Paid',
     FAILED = 'Failed',
 }
+
+export const OMISE_RATE: Record<string, number> = {
+    FEE: 0.0365,
+    VAT: 0.07
+}
