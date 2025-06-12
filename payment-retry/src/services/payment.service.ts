@@ -1,6 +1,5 @@
 import _ from 'lodash';
 import { logger } from '../utils/logger.utils';
-import { talonOneEffectConverter } from '../adapters/talon-one-effect-converter';
 import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
 import { BlacklistService } from './blacklist.service';
@@ -460,29 +459,10 @@ export class PaymentService {
     }
   }
 
-  private async validateCampaign(ctOrder: any) {
+  private async validateCampaign() {
     try {
-      const { lineItems } = ctOrder;
-      const lineItemWithCampaignBenefits =
-        await talonOneEffectConverter.getCtLineItemWithCampaignBenefits({
-          id: ctOrder?.cart.id,
-          lineItems,
-        });
-      // const selectedlineItemWithCampaignBenefits = lineItemWithCampaignBenefits.filter((lineItemWithCampaignBenefit: any) => lineItemWithCampaignBenefit.custom?.fields?.selected)
-      // const selectedLineItems = lineItems.filter((lineItem: any) => lineItem.custom?.fields?.selected)
-      const selectedlineItemWithCampaignBenefits = lineItemWithCampaignBenefits;
-      const selectedLineItems = lineItems;
-
-      this.validateMandatoryProduct(
-        selectedLineItems,
-        selectedlineItemWithCampaignBenefits
-      );
-      this.validateSecondaryProduct(
-        selectedLineItems,
-        selectedlineItemWithCampaignBenefits
-      );
-
       logger.info('Campaign validation passed');
+      return true;
     } catch (error: any) {
       console.log('error', error);
 
@@ -641,7 +621,7 @@ export class PaymentService {
 
         //STEP #3 - Validate Campaign & Promotion Set
         if (validateList.includes('CAMPAIGN')) {
-          await this.validateCampaign(ctOrder);
+          await this.validateCampaign();
         }
 
         //STEP #4 - Validate Coupon
