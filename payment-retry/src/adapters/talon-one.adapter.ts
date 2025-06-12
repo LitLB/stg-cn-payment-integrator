@@ -1,6 +1,5 @@
 import * as talonOne from "talon_one";
 import { readConfiguration } from "../utils/config.utils";
-import { IntegrationCustomerSessionResponse } from "talon_one";
 import { createStandardizedError } from "../utils/error.utils";
 
 class TalonOneIntegrationAdapter {
@@ -34,12 +33,6 @@ class TalonOneIntegrationAdapter {
 				statusMessage: `Customer Session ID: ${customerSessionId} invalid.`,
 			}, 'TalonOneIntegrationAdapter.getCustomerSessionById');
 		}
-	}
-
-	async getActiveCustomerSession(ctCart: any) {
-		const customerSessionId = ctCart?.id
-		const customerSessionPayload = this.buildCustomerSessionPayload({ ctCartData: ctCart })
-		return talonOneIntegrationAdapter.updateCustomerSession(customerSessionId, customerSessionPayload);
 	}
 
 	updateCustomerSession(
@@ -100,53 +93,18 @@ class TalonOneIntegrationAdapter {
 
 	buildCustomerSessionPayload({
 		profileId = 'guest',
-		action,
-		changes,
-		ctCartData,
 		state,
-		couponCodes,
+		couponCodes = [],
 	}: {
 		profileId?: string
-		action?: string
-		changes?: any[]
-		ctCartData: any,
 		state?: any
 		couponCodes?: string[]
-	}) {
-		const { lineItems } = ctCartData
-
-		const cartItems = lineItems.map((item: any) => {
-			const { quantity, price, variant, custom } = item
-			const productType = custom.fields.productType
-			const productGroup = custom.fields.productGroup
-			const addOnGroup = custom.fields.addOnGroup
-			const freeGiftGroup = custom.fields.freeGiftGroup
-
-			return {
-				sku: variant.sku,
-				quantity,
-				price: price.value.centAmount / Math.pow(10, price.value.fractionDigits),
-				attributes: {
-					product_type: productType,
-					product_group: productGroup,
-					...(addOnGroup ? { add_on_group: addOnGroup } : {}),
-					...(freeGiftGroup ? { free_gift_group: freeGiftGroup } : {}),
-				}
-			}
-		})
-
-		changes = changes?.length ? changes : []
-		const newCartItems = this.mergeChanges(cartItems, action, changes)
+	} = {}) {
 		return {
 			customerSession: {
 				profileId,
 				...(state ? { state } : {}),
-				attributes: {
-					// campaign_group: campaignGroup,
-					// journey: journey,
-					cart_journeys: ["device_only"]
-				},
-				cartItems: newCartItems,
+				cartItems: [],
 				couponCodes,
 			},
 			responseContent: [

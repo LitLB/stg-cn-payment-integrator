@@ -48,7 +48,6 @@ export class CouponService {
     async getUpdatedCouponEffects(ctCartId: string, ctCartOrOrder: Cart | Order, couponCodes: string[]): Promise<ProcessedCouponEffect> {
         try {
             const customerSessionPayload = talonOneIntegrationAdapter.buildCustomerSessionPayload({
-                ctCartData: ctCartOrOrder,
                 couponCodes
             });
 
