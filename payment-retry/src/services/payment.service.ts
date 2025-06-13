@@ -749,6 +749,8 @@ export class PaymentService {
       let priceChange = false;
 
       for (const lineItem of lineItems) {
+          const productType = lineItem.custom?.fields.productType
+
           // 1. ดึงข้อมูลสินค้าทั้งหมด
           const sku = lineItem?.variant?.sku || ''
           const productResponse = await CommercetoolsProductClient.getProductById(lineItem.productId);
@@ -760,10 +762,13 @@ export class PaymentService {
 
           // 3. หา Variant ที่ตรงกับ SKU
           const variant = await this.getVariantBySku(productResponse, sku)
-          const validPrice = await this.getValidPrice(variant, now, customerGroupId)
+          let validPrice
+          if(productType === 'main_product'){
+            validPrice = await this.getValidPrice(variant, now, customerGroupId)
+          }
 
           // 4. ตรวจสอบราคา (รองรับ discountedPrice)
-          const currentPrice = validPrice?.value?.centAmount;
+          const currentPrice = (validPrice?.value?.centAmount ?? 0);
           const orderValidPrice = await this.getValidPrice(lineItem?.variant, now, customerGroupId);
           const orderPrice = orderValidPrice?.value?.centAmount;
 
