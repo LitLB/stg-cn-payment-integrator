@@ -3,7 +3,7 @@ import { logger } from '../utils/logger.utils'
 import type { Order } from '@commercetools/platform-sdk'
 import Omise from 'omise'
 import dayjs from 'dayjs'
-import { OMISE_RATE } from '../constants/payment.constant'
+import { OMISE_FEE, OMISE_VAT, INSTALLMENT_INTEREST_RATES } from '../constants/payment.constant'
 
 const omise = Omise({
   publicKey: omiseConfig().publicKey,
@@ -35,6 +35,7 @@ export const wrapOmiseCharge = (orderID: string, price: any, payment: any, payme
   const source = payment.source
   const card = payment.token
   const expires_at = paymentConfig.key === 'promptpay' ? dayjs().add(paymentConfig.value.expirationTime, 'minute') : null
+
   return {
     amount: price.centAmount,
     currency: price.currencyCode,
@@ -46,12 +47,18 @@ export const wrapOmiseCharge = (orderID: string, price: any, payment: any, payme
   }
 }
 
-export const wrapMetaData = async (order: Order) => {
-  const { id, lineItems, custom, totalPrice, customLineItems } = order
+export const wrapMetaData = async (order: Order, selectedPayment: any) => {
+  const { orderNumber, lineItems, custom, totalPrice, customLineItems } = order
+
+  const filteredNames = lineItems
+    .filter(item => item.custom?.fields.productType === "main_product")
+    .map(item => item.name["en-US"])
+
+  const combinedNames = filteredNames.join(', ');
 
   const simKey = lineItems
-  .flatMap(i => i.variant?.attributes ?? [])
-  .find(a => a.name === "sim_source_type")?.value?.[0]?.key
+    .flatMap(i => i.variant?.attributes ?? [])
+    .find(a => a.name === "sim_source_type")?.value?.[0]?.key
 
   const sim_type = simKey === "e_sim" ? 'eSIM' : simKey === 'physical_sim' ? 'physical' : null
 
@@ -68,46 +75,62 @@ export const wrapMetaData = async (order: Order) => {
   const { 
     fee: serviceFee,
     feeVat: serviceFeeVat,
+    int: serviceInt,
+    intVat: serviceIntVat,
     net: serviceNet 
-  } = calculateNetAmount(servicePrice)
+  } = await calculateNetAmount(servicePrice, selectedPayment)
 
   const { 
     fee: totalFee,
     feeVat: totalFeeVat,
+    int: totalInt,
+    intVat: totalIntVat,
     net: totalNet 
-  } = calculateNetAmount(totalPriceTHB)
+  } = await calculateNetAmount(totalPriceTHB, selectedPayment)
 
   return {
     total_amount: totalPriceTHB,
-    product_name: "",
+    product_name: combinedNames,
     journey: custom?.fields.journey,
     TUC_product: diff(totalPriceTHB, servicePrice),
     TUC_product_fee: diff(totalFee, serviceFee),
     TUC_product_vat: diff(totalFeeVat, serviceFeeVat),
-    TUC_product_interest: 0,
-    TUC_product_interest_vat: 0,
+    TUC_product_interest: diff(totalInt, serviceInt),
+    TUC_product_interest_vat: diff(totalIntVat, serviceIntVat),
     TUC_product_net_amount: diff(totalNet, serviceNet),
     TUC_service: servicePrice,
     TUC_service_fee: serviceFee,
     TUC_service_vat: serviceFeeVat,
-    TUC_service_interest: 0,
-    TUC_service_interest_vat: 0,
+    TUC_service_interest: serviceInt,
+    TUC_service_interest_vat: serviceIntVat,
     TUC_service_net_amount: serviceNet,
     sim_type,
-    order_id: id,
+    order_id: orderNumber,
     service_operator: custom?.fields.operator
   }
 }
 
-const calculateNetAmount = (price: number) => {
+const calculateNetAmount = async (price: number, payment: any) => {
+  const source = payment.paymentOptionKey === 'installment'
+    ? await retrieveSource(payment.source) : {}
 
-  const fee = roundTwoDecimal(price * OMISE_RATE.FEE)
-  const feeVat = roundTwoDecimal(fee * OMISE_RATE.VAT)
-  const net = roundTwoDecimal(price - (fee + feeVat))
+  const feeRateKey = payment.paymentOptionKey !== 'installment' ? payment.paymentOptionKey : source.type
+  const feeRate = OMISE_FEE[feeRateKey] ?? 0
+
+  const term = source?.installment_term ?? 0
+  const intRate = INSTALLMENT_INTEREST_RATES[source.type]?.[term] ?? 0
+
+  const fee = roundTwoDecimal(price * feeRate)
+  const feeVat = roundTwoDecimal(fee * OMISE_VAT)
+  const int = roundTwoDecimal((price * intRate) * term)
+  const intVat = roundTwoDecimal(int * OMISE_VAT)
+  const net = roundTwoDecimal(price - (fee + feeVat) - (int + intVat))
   
   return {
     fee,
     feeVat,
+    int,
+    intVat,
     net
   }
 }
