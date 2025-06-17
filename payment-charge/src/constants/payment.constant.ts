@@ -14,7 +14,7 @@ export const OMISE_FEE: Record<string, number> = {
   installment_wlb_ktc: 0.017,
   installment_wlb_ttb: 0.017,
   installment_wlb_uob: 0.017,
-  installment_wlb_kcc: 0.019,
+  installment_wlb_bay: 0.019,
   installment_wlb_bbl: 0.019,
   installment_wlb_first_choice: 0.019
 }
@@ -41,7 +41,7 @@ export const INSTALLMENT_INTEREST_RATES: Record<string, Record<number, number>> 
   installment_wlb_uob: {
     10: 0.0027
   },
-  installment_wlb_kcc: {
+  installment_wlb_bay: {
     6: 0.0045,
     10: 0.0033
   },

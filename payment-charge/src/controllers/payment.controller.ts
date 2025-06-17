@@ -141,7 +141,7 @@ export const create = async (req: Request, res: Response) => {
             }
             logger.info(`Verifying payment success`)
 
-            const metadata = await wrapMetaData(order)
+            const metadata = await wrapMetaData(order, selectedPayment)
             payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment, paymentConfig, metadata)
             const charge = await createCharge(payload)
             if (!charge) {

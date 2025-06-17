@@ -23,14 +23,6 @@ export const retrieveCharge = async (chargeID: any) => {
   return charge
 }
 
-export const retrieveSource = async (sourceID: any) => {
-  const source: any = await omise.sources.retrieve(sourceID).catch((error) => {
-    logger.error(`Retrieve source error ${JSON.stringify(error)}`)
-    return null
-  })
-  return source
-}
-
 export const wrapOmiseCharge = (orderID: string, price: any, payment: any, paymentConfig: any, metadata: any) => {
   const source = payment.source
   const card = payment.token
@@ -111,14 +103,13 @@ export const wrapMetaData = async (order: Order, selectedPayment: any) => {
 }
 
 const calculateNetAmount = async (price: number, payment: any) => {
-  const source = payment.paymentOptionKey === 'installment'
-    ? await retrieveSource(payment.source) : {}
 
-  const feeRateKey = payment.paymentOptionKey !== 'installment' ? payment.paymentOptionKey : source.type
-  const feeRate = OMISE_FEE[feeRateKey] ?? 0
-
-  const term = source?.installment_term ?? 0
-  const intRate = INSTALLMENT_INTEREST_RATES[source.type]?.[term] ?? 0
+  const rateKey = payment.paymentOptionKey !== 'installment' 
+    ? payment.paymentOptionKey 
+    : payment.additionalData?.sourceType
+  const feeRate = OMISE_FEE[rateKey] ?? 0
+  const term = payment.additionalData?.installmentTerm ?? 0
+  const intRate = INSTALLMENT_INTEREST_RATES[rateKey]?.[term] ?? 0
 
   const fee = roundTwoDecimal(price * feeRate)
   const feeVat = roundTwoDecimal(fee * OMISE_VAT)
