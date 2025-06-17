@@ -3,7 +3,7 @@ import { Request, Response } from 'express'
 import { logger } from '../utils/logger.utils'
 import { getOrderByID, updateOrder, getCustomObject, createPayment, getPaymentByKey, getOrderByPaymentID, updatePayment } from '../services/commercetools.service'
 import { wrapUpdatePaymentVerified, wrapUpdatePaymentSuccess, wrapUpdatePaymentFail, buildOrderAdditionalCharge, buildOrderAdditionalComplete, updateOrderAdditional } from '../services/order.service'
-import { createCharge, retrieveCharge, wrapOmiseCharge } from '../services/omise.service'
+import { createCharge, retrieveCharge, wrapOmiseCharge, wrapMetaData } from '../services/omise.service'
 import { verifyPayment, wrapPayment, wrapUpdatePayment } from '../services/payment.service'
 import { closeCustomerSession } from '../services/talon-one.service'
 import { omiseConfig } from '../utils/config.utils'
@@ -141,7 +141,8 @@ export const create = async (req: Request, res: Response) => {
             }
             logger.info(`Verifying payment success`)
 
-            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment, paymentConfig)
+            const metadata = await wrapMetaData(order, selectedPayment)
+            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment, paymentConfig, metadata)
             const charge = await createCharge(payload)
             if (!charge) {
                 res.status(500).send({ errors: [ 'Create charge error' ] })
