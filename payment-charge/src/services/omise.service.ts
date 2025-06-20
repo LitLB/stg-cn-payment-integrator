@@ -23,10 +23,10 @@ export const retrieveCharge = async (chargeID: any) => {
   return charge
 }
 
-export const wrapOmiseCharge = (orderID: string, price: any, payment: any, paymentConfig: any, metadata: any) => {
+export const wrapOmiseCharge = (orderID: string, price: any, payment: any, paymentConfig: any, metadata: any, orderExpiredConfig: any) => {
   const source = payment.source
   const card = payment.token
-  const expires_at = paymentConfig.key === 'promptpay' ? dayjs().add(paymentConfig.value.expirationTime, 'minute') : null
+  const expires_at = orderExpiredConfig && orderExpiredConfig.active ? dayjs().add(orderExpiredConfig.duration, 'minute') : null
 
   return {
     amount: price.centAmount,

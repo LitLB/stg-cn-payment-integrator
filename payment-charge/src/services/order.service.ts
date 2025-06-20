@@ -6,12 +6,12 @@ import { IOrderAdditional, IPaymentInfo } from '../interfaces/order-additional.i
 import Omise from 'omise';
 import * as _ from 'lodash';
 
-export const wrapUpdatePaymentVerified = (version: number, paymentID: string) => {
+export const wrapUpdatePaymentVerified = (version: number, paymentID?: string) => {
   return {
     version,
     actions: [
       wrapTransitionState('payment_verified'),
-      wrapPayment(paymentID)
+      ... (paymentID ? [wrapPayment(paymentID)] : [])
     ]
   }
 }

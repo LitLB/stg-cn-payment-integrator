@@ -120,6 +120,7 @@ export const create = async (req: Request, res: Response) => {
             let payload = {}
 
             let customObject = await getCustomObject(PAYMENT_CONTAINER, `${PAYMENT_CONTAINER}-${order?.cart?.id}`)
+            const isRetryPayment = customObject?.value.length > 1
             const selectedPayment = customObject?.value?.[customObject?.value.length - 1]
             if (!selectedPayment) {
                 res.status(404).send({ errors: [ 'Selected payment option is not found' ] })
@@ -141,8 +142,34 @@ export const create = async (req: Request, res: Response) => {
             }
             logger.info(`Verifying payment success`)
 
+            let orderExpiredConfig
+            if (selectedPayment.paymentOptionKey === 'promptpay') {
+                let hasPromptPay = false
+                if (isRetryPayment) {
+                    const payments = order.paymentInfo?.payments ?? []
+                    hasPromptPay = payments.some(
+                        (payment) => payment.obj?.paymentMethodInfo?.method === 'promptpay'
+                    )
+                }
+
+                if (hasPromptPay) {
+                    payload = wrapUpdatePaymentVerified(order.version)
+                    let orderResult = await updateOrder(order.id, payload)
+                    if (!orderResult) {
+                        res.status(500).send({ errors: [ 'Update order error' ] })
+                        return
+                    }
+                    logger.info(`Found existing Promptpay transaction order id: ${orderResult.id}`)
+                    res.status(200).send({ authorize_uri: `${omiseConfig().merchant_url}/payment/qr-code?order=${order.id}` })
+                    return
+                }
+
+                customObject = await getCustomObject('configuration', 'orderExpiredDuration')
+                orderExpiredConfig = customObject?.value
+            }
+
             const metadata = await wrapMetaData(order, selectedPayment)
-            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment, paymentConfig, metadata)
+            payload = wrapOmiseCharge(order.id, order.totalPrice, selectedPayment, paymentConfig, metadata, orderExpiredConfig)
             const charge = await createCharge(payload)
             if (!charge) {
                 res.status(500).send({ errors: [ 'Create charge error' ] })
