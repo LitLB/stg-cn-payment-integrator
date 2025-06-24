@@ -120,7 +120,7 @@ export class PaymentService {
           paymentOptionKey: payment.key,
           source: payment?.source || null,
           token: payment?.token || null,
-          additionPaymentData,
+          additionalData,
           createdAt: new Date().toISOString(),
         },
       ],
