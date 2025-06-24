@@ -4,8 +4,8 @@ import { TalonOneCouponAdapter } from '../adapters/talon-one-coupon.adapter';
 import { EXCEPTION_MESSAGES } from '../utils/messages.utils';
 import { BlacklistService } from './blacklist.service';
 import {
-  retrieveFirstAndLastDigits,
-  retrievePhoneNumber,
+  retrieveSource,
+  retrieveToken,
 } from './omise.service';
 import {
   getCustomObject,
@@ -90,24 +90,25 @@ export class PaymentService {
     payment: any,
     exitingPayments: any
   ) => {
-    const additionPaymentData = {
-      firstDigits: '',
-      lastDigits: '',
-      phoneNumber: '',
-    };
+    let additionalData = {};
 
-    if (['ccw', 'installment'].includes(payment.key)) {
-      const { firstDigits, lastDigits } = await retrieveFirstAndLastDigits(
-        payment.token
-      );
-      additionPaymentData.firstDigits = firstDigits;
-      additionPaymentData.lastDigits = lastDigits;
-    }
+		if (payment?.source) {
+			const { type, phone_number, installment_term } = await retrieveSource(payment.source)
+			additionalData = {
+				sourceType: type,
+				...phone_number && { phoneNumber: phone_number },
+				...installment_term && { installmentTerm: installment_term }
+			}
+		}
 
-    if (['truemoney'].includes(payment.key)) {
-      const phoneNumber = await retrievePhoneNumber(payment.source);
-      additionPaymentData.phoneNumber = phoneNumber;
-    }
+		if (payment?.token) {
+			const { first_digits, last_digits } = await retrieveToken(payment.token)
+			additionalData = {
+				...additionalData,
+				firstDigits: first_digits,
+				lastDigits: last_digits
+			}
+		}
 
     return {
       container,

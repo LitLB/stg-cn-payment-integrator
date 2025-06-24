@@ -7,15 +7,11 @@ const omise = Omise({
   secretKey: omiseConfig().secretKey,
 })
 
-export const retrieveFirstAndLastDigits = async (token: string) => {
+export const retrieveToken = async (token: string) => {
   const data:any = await omise.tokens.retrieve(token)
-  return {
-    firstDigits: data.card.first_digits,
-    lastDigits: data.card.last_digits
-  }
+  return data.card
 }
 
-export const retrievePhoneNumber = async (source: string) => {
-  const data = await omise.sources.retrieve(source)
-  return data.phone_number
+export const retrieveSource = async (source: string) => {
+  return await omise.sources.retrieve(source)
 }
