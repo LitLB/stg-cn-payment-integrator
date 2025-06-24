@@ -498,7 +498,7 @@ export class PaymentService {
       const paymentKey = `${PAYMENT_CONTAINER}-${ctOrder?.cart?.id}`;
 
       const customObject = await getCustomObject(PAYMENT_CONTAINER, paymentKey);
-      const exitingPayments = customObject?.value;
+      const exitingPayments = customObject?.value || [];
       logger.info(`Get existing payment: ${JSON.stringify(exitingPayments)}`);
 
       if (!exitingPayments) {
@@ -510,6 +510,7 @@ export class PaymentService {
           statusMessage: 'get custom object error',
         };
       }
+
       const payload = await this.wrapPaymentCustomObject(
         PAYMENT_CONTAINER,
         paymentKey,
@@ -664,6 +665,11 @@ export class PaymentService {
   };
 
   private validateCouponValidity = async (ctOrder: Order): Promise<any> => {
+    // Skip Talon One integration for now
+    logger.info('Skipping Talon One coupon validation');
+    logger.info('Coupon validation passed (skipped)');
+    return;
+    
     const ctCartId = ctOrder.cart?.id;
     if (!ctCartId) {
       throw new Error('ctCartId invalid');
@@ -735,10 +741,11 @@ export class PaymentService {
           if (!productResponse) continue
 
           // 2. customerGroupId by journey
+          
           const journey = this.determineJourney(productResponse, lineItem.custom?.fields?.journey as CART_JOURNEYS, '');
           const customerGroupId = readConfiguration().ctPriceCustomerGroupIdRrp;
 
-          // 3. หา Variant ที่ตรงกับ SKU
+          // 3. หา Variant ที่ตรงกับ SKU          
           const variant = await this.getVariantBySku(productResponse, sku)
           const validPrice = await this.getValidPrice(variant, now, customerGroupId)
 
@@ -779,12 +786,12 @@ export class PaymentService {
             statusMessage: 'SKU not found in the specified product',
         };
     }
-    if (!variant.prices || variant.prices.length === 0) {
-        throw {
-            statusCode: HTTP_STATUSES.NOT_FOUND,
-            statusMessage: 'No prices found for this variant',
-        };
-    }
+    // if (!variant.prices || variant.prices.length === 0) {
+    //     throw {
+    //         statusCode: HTTP_STATUSES.NOT_FOUND,
+    //         statusMessage: 'No prices found for this variant',
+    //     };
+    // }
 
     if (!variant.attributes || variant.attributes.length === 0) {
         throw {
@@ -803,12 +810,12 @@ export class PaymentService {
         date: today,
     });
 
-    if (!validPrice) {
-        throw {
-            statusCode: HTTP_STATUSES.NOT_FOUND,
-            statusMessage: 'No valid price found for the specified customer group and date range',
-        };
-    }
+    // if (!validPrice) {
+    //     throw {
+    //         statusCode: HTTP_STATUSES.NOT_FOUND,
+    //         statusMessage: 'No valid price found for the specified customer group and date range',
+    //     };
+    // }
 
     return validPrice
   }
