@@ -670,60 +670,60 @@ export class PaymentService {
     logger.info('Coupon validation passed (skipped)');
     return;
     
-    const ctCartId = ctOrder.cart?.id;
-    if (!ctCartId) {
-      throw new Error('ctCartId invalid');
-    }
+    // const ctCartId = ctOrder.cart?.id;
+    // if (!ctCartId) {
+    //   throw new Error('ctCartId invalid');
+    // }
 
-    const couponsInfomation =
-      (ctOrder.custom?.fields?.couponsInfomation?.obj?.value as any[]) || [];
+    // const couponsInfomation =
+    //   (ctOrder.custom?.fields?.couponsInfomation?.obj?.value as any[]) || [];
 
 
-    await validateCouponLimit(couponsInfomation.length)
+    // await validateCouponLimit(couponsInfomation.length)
 
-    const currentCouponEffects =
-      await this.couponService.getCurrentCouponEffects(ctOrder);
+    // const currentCouponEffects =
+    //   await this.couponService.getCurrentCouponEffects(ctOrder);
 
-    const updatedCouponEffects = await this.couponService.getUpdatedCouponEffects(ctCartId, ctOrder, currentCouponEffects.couponCodes);
+    // const updatedCouponEffects = await this.couponService.getUpdatedCouponEffects(ctCartId, ctOrder, currentCouponEffects.couponCodes);
 
-    try {
-      if (updatedCouponEffects.rejectedCoupons.length > 0) {
-        throw {
-          statusCode: 500,
-          statusMessage: updatedCouponEffects.rejectedCoupons,
-        };
-      }
-      logger.info(`Coupon validation passed`);
-    } catch (error: any) {
-      logger.error('Coupon validation fail : ' + error);
-      throw {
-        statusCode: 400,
-        statusMessage:
-          error?.statusMessage ||
-          error.message ||
-          EXCEPTION_MESSAGES.BAD_REQUEST,
-        errorCode: 'COUPON_VALIDATE_FAILED',
-      };
-    }
+    // try {
+    //   if (updatedCouponEffects.rejectedCoupons.length > 0) {
+    //     throw {
+    //       statusCode: 500,
+    //       statusMessage: updatedCouponEffects.rejectedCoupons,
+    //     };
+    //   }
+    //   logger.info(`Coupon validation passed`);
+    // } catch (error: any) {
+    //   logger.error('Coupon validation fail : ' + error);
+    //   throw {
+    //     statusCode: 400,
+    //     statusMessage:
+    //       error?.statusMessage ||
+    //       error.message ||
+    //       EXCEPTION_MESSAGES.BAD_REQUEST,
+    //     errorCode: 'COUPON_VALIDATE_FAILED',
+    //   };
+    // }
 
-    const lineItems = (ctOrder?.lineItems as any[]) || [];
-    const acceptedCoupons = (updatedCouponEffects?.iCoupons?.coupons?.acceptedCoupons as any[]) || [];
-    await validateCouponDiscount(acceptedCoupons, lineItems)
+    // const lineItems = (ctOrder?.lineItems as any[]) || [];
+    // const acceptedCoupons = (updatedCouponEffects?.iCoupons?.coupons?.acceptedCoupons as any[]) || [];
+    // await validateCouponDiscount(acceptedCoupons, lineItems)
 
-    const changedCoupons =
-      this.couponService.detectCouponsWithCouponsInfomationAndUpdatedCustomerSession(
-        couponsInfomation,
-        updatedCouponEffects
-      );
+    // const changedCoupons =
+    //   this.couponService.detectCouponsWithCouponsInfomationAndUpdatedCustomerSession(
+    //     couponsInfomation,
+    //     updatedCouponEffects
+    //   );
 
-    if (changedCoupons.length > 0) {
-      throw {
-        statusCode: 400,
-        statusMessage: changedCoupons,
-        errorCode: 'COUPON_VALIDATE_FAILED',
-        data: changedCoupons,
-      };
-    }
+    // if (changedCoupons.length > 0) {
+    //   throw {
+    //     statusCode: 400,
+    //     statusMessage: changedCoupons,
+    //     errorCode: 'COUPON_VALIDATE_FAILED',
+    //     data: changedCoupons,
+    //   };
+    // }
 
   };
 
