@@ -74,22 +74,26 @@ export const wrapMetaData = async (order: Order, selectedPayment: any) => {
 
   const { 
     fee: totalFee,
-    feeVat: totalFeeVat,
     int: totalInt,
-    intVat: totalIntVat,
-    net: totalNet 
   } = await calculateNetAmount(totalPriceTHB, selectedPayment)
+
+  const productPrice = diff(totalPriceTHB, servicePrice)
+  const productFee = diff(totalFee, serviceFee)
+  const productFeeVat = roundTwoDecimal(productFee * OMISE_VAT)
+  const productInt = diff(totalInt, serviceInt)
+  const productIntVat = roundTwoDecimal(productInt * OMISE_VAT)
+  const productNet = roundTwoDecimal(diff(productPrice, (productFee + productFeeVat + productInt + productIntVat)))
 
   return {
     total_amount: totalPriceTHB,
     product_name: combinedNames,
     journey: custom?.fields.journey,
-    TUC_product: diff(totalPriceTHB, servicePrice),
-    TUC_product_fee: diff(totalFee, serviceFee),
-    TUC_product_vat: diff(totalFeeVat, serviceFeeVat),
-    TUC_product_interest: diff(totalInt, serviceInt),
-    TUC_product_interest_vat: diff(totalIntVat, serviceIntVat),
-    TUC_product_net_amount: diff(totalNet, serviceNet),
+    TUC_product: productPrice,
+    TUC_product_fee: productFee,
+    TUC_product_vat: productFeeVat,
+    TUC_product_interest: productInt,
+    TUC_product_interest_vat: productIntVat,
+    TUC_product_net_amount: productNet,
     TUC_service: servicePrice,
     TUC_service_fee: serviceFee,
     TUC_service_vat: serviceFeeVat,
