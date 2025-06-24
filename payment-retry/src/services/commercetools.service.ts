@@ -35,6 +35,12 @@ export const getCustomObject = async (container: string, key: string) => {
 
         return body
     } catch (error: any) {
+        // ถ้าเป็น 404 NotFound ให้ return null แทนการ throw error
+        if (error.statusCode === 404) {
+            logger.info(`Custom object not found: container=${container}, key=${key}`)
+            return null
+        }
+        
         logger.error(`Get custom object by container ${container} and key ${key} ${error}`)
         throw {
           value: false,
@@ -46,6 +52,7 @@ export const getCustomObject = async (container: string, key: string) => {
 
 export const createOrUpdateCustomObject = async (payload: any) => {
     try {
+        console.log('payload', payload)
         const { body } = await apiRoot
             .customObjects()
             .post({body: payload})
