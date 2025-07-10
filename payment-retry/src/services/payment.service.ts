@@ -401,14 +401,14 @@ export class PaymentService {
       const latestPaymentTransaction = paymentTransactions.at(-1)
       const {
         paymentOptionKey,
-        additionPaymentData
+        additionalData
       } = latestPaymentTransaction || {}
 
       const {
         firstDigits,
         lastDigits,
         phoneNumber,
-      } = additionPaymentData || {}
+      } = additionalData || {}
 
       let paymentTMNAccountNumber = null
       let paymentCreditCardNumber = {
